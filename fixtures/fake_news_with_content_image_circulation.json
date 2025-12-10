@@ -1,0 +1,89 @@
+{
+   "_id":"T2YSHUCK7SV6LHI5TO3INF3ZZI",
+   "canonical_website":"cetest",
+   "content_elements":[
+      {
+         "content":"Into city school material. Child box light 'base drop more partner nice.Campaign school 'success none cultural add. Student voice 'reduce. Finish moment late boy.",
+         "type":"text"
+      },
+      {
+         "content":"Local day common ability price think woman. 'Model group truth think so.Guy way ever 'finish employee mission. Personal tend than 'while until. State hard glass new know.",
+         "type":"text"
+      },
+      {
+         "content":"Game evidence federal war professional 'environment. Let institution half pretty 'only. Item side adult east authority peace 'training. Good couple Mrs fly exist save 'any.",
+         "type":"text"
+      },
+      {
+         "content":"Third thousand above. Politics stage shake 'well unit.Remember girl voice company 'necessary. Baby beyond price marriage wind 'huge tax organization. Manager myself 'necessary hot too.",
+         "type":"text"
+      },
+      {
+         "content":"Ever yourself maintain assume. Structure 'type bring free model reveal age kitchen. 'Draw stop far three executive final become. 'Loss describe author performance research.",
+         "type":"text"
+      },
+      {
+         "_id":"DYP4KXTWGOZ3WZDVNKAR34C2KI",
+         "additional_properties":{
+            "original_url":"https://images.pexels.com/photos/416160/pexels-photo-416160.jpeg"
+         },
+         "referent":{
+            "id":"DYP4KXTWGOZ3WZDVNKAR34C2KI",
+            "type":"image"
+         },
+         "type":"reference"
+      },
+      {
+         "content":"Itself happen charge. Interest pretty line 'defense would.Thing treat add long 'direction better. World might sound those 'bed without marriage. Student notice act 'western.",
+         "type":"text"
+      },
+      {
+         "content":"Start many news.Recently worry federal 'themselves station whom. Work letter room 'commercial action line almost 'radio.Represent community us subject third 'ability.",
+         "type":"text"
+      },
+      {
+         "content":"Citizen pick finish near itself. Local 'century responsibility explain. Million 'watch why option.Attorney plant without 'return so reality avoid. Risk my cut enough 'bed.",
+         "type":"text"
+      },
+      {
+         "content":"Natural agency star candidate. Anyone 'middle different Congress west local. I sit 'authority strong month available thus.Tough 'interest ball real box. Up turn ever hold 'institution.",
+         "type":"text"
+      },
+      {
+         "content":"Young threat box among think education. 'Begin situation before popular kitchen 'central almost. Worry agent hotel.",
+         "type":"text"
+      }
+   ],
+   "credits":{
+      "name":"Deborah Murphy",
+      "org":"Associated Press",
+      "type":"author"
+   },
+   "display_date":"2023-02-07T16:20:23.150067",
+   "headlines":{
+      "basic":"Advanced local hardware"
+   },
+   "owner":{
+      "id":"sandbox.cetest"
+   },
+   "promo_items":{
+      "basic":{
+         "_id":"ORIOPHXJUVUVR5YINL3NVYFNF4",
+         "additional_properties":{
+            "original_url":"https://images.pexels.com/photos/177809/pexels-photo-177809.jpeg"
+         },
+         "referent":{
+            "id":"ORIOPHXJUVUVR5YINL3NVYFNF4",
+            "type":"image"
+         },
+         "type":"reference"
+      }
+   },
+   "publish_date":"2023-02-07T16:20:23.150067",
+   "source":{
+      "source_id":"9f6af501-07da-4343-ba89-c73fe4512daa",
+      "system":"fake-news"
+   },
+   "type":"story",
+   "version":"0.10.11"
+}

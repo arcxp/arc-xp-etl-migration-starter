@@ -1,0 +1,49 @@
+{
+   "content":{
+      "name":"Simple Omelette",
+      "description":"A classic, fluffy omelette.",
+      "servings":1,
+      "prep_time_minutes":5,
+      "cook_time_minutes":10,
+      "ingredients":[
+         {
+            "item":"eggs",
+            "quantity":2,
+            "unit":"large"
+         },
+         {
+            "item":"milk",
+            "quantity":1,
+            "unit":"tbsp"
+         },
+         {
+            "item":"butter",
+            "quantity":1,
+            "unit":"tbsp"
+         },
+         {
+            "item":"salt",
+            "quantity":0.25,
+            "unit":"tsp"
+         },
+         {
+            "item":"pepper",
+            "quantity":0.1,
+            "unit":"tsp"
+         }
+      ],
+      "recipe_steps":{
+         "0":"In a small bowl, whisk together the eggs, milk, salt, and pepper.",
+         "1":"Melt the butter in a small non-stick skillet over medium heat.",
+         "2":"Pour the egg mixture into the skillet. As the eggs set, gently push the cooked edges toward the center with a spatula, tilting the pan to allow the uncooked egg to flow underneath.",
+         "3":"When the eggs are mostly set but the top is still moist, fold the omelette in half.",
+         "4":"Slide the omelette onto a plate and serve immediately."
+      },
+      "extra_properties":{
+         "identifier":"simple omelette a classic, fluffy omelette."
+      }
+   },
+   "arc_xp_type":"story",
+   "ans_id":"LJR5N6SXUEYC3FJU6NRNN6RGFU",
+   "converter": "StoryConverterRecipeBody"
+}
