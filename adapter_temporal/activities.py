@@ -1,29 +1,24 @@
 import asyncio
+import logging
 import os
 import sys
-import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, List
-from temporalio.client import Client
+from typing import Any, List, Optional
 
 import aiohttp
 from temporalio import activity
+from temporalio.client import Client
 
 # Add parent directory to path to allow importing adapter modules
 parent_dir = Path(__file__).parent.parent
 if str(parent_dir) not in sys.path:
     sys.path.insert(0, str(parent_dir))
 
-
-
 # Import converter classes after path is set up
-from adapter.convert_story import (
-    StoryConverter,
-    StoryConverterHTMLBody,
-    StoryConverterRecipeBody,
-)
 from adapter.convert_image import ImageConverter
+from adapter.convert_story import (StoryConverter, StoryConverterHTMLBody,
+                                   StoryConverterRecipeBody)
 
 TASK_QUEUE_NAME = "temporal-adapter-task-queue"
 
@@ -34,6 +29,12 @@ CONVERTER_CLASSES = {
     "StoryConverterRecipeBody": StoryConverterRecipeBody,
     "ImageConverter": ImageConverter,
 }
+
+@dataclass
+class TransformedPayloads:
+    mc_payload: dict
+    image_sources: Optional[List] = None
+
 
 @activity.defn
 async def call_extract_api() -> List:
@@ -47,42 +48,164 @@ async def call_extract_api() -> List:
                     return_data = await response.json()
                     return return_data
                 else:
-                    activity.logger.error(f"API call failed with status: {response.status}")
+                    activity.logger.error(
+                        f"API call failed with status: {response.status}"
+                    )
                     return []
     except Exception as e:
         activity.logger.error(f"Error calling fake-news API: {e}")
         raise  # Re-raise the exception to allow Temporal to handle retries
 
+
 @activity.defn
-async def identify_extract_item(source_content: dict, org: str = "cetest", env: str = "sandbox") -> dict:
+async def identify_extract_item(
+    source_content: dict, org: str = "cetest", env: str = "sandbox", website: str = "cetest"
+) -> dict:
+    # TODO make org, env, website be variables that come from environment or script arguments
     # Asynchronously apply the identify action from adapter/identify.py
     activity.logger.info(f"Identifying content item for org: {org}")
     try:
         # Import here to avoid issues with Temporal's import restrictions
         from adapter.identify import identify_source_item
-        from adapter_temporal.orchestration_workflow import AdapterTransformWorkflow
-        
+
+        from adapter_temporal.orchestration_workflow import \
+            AdapterTransformWorkflow
+
         # Run the synchronous identify function in a thread executor to make it async
-        identified_item = await asyncio.to_thread(identify_source_item, source_content, org)
-        activity.logger.info(f"Successfully identified item: ans_id={identified_item.get('ans_id', 'unknown')}, type={identified_item.get('arc_xp_type', 'unknown')}, converter={identified_item.get('converter_name', 'unknown')}")
-        
-        # Start the transformation workflow with source_data and identified_item
-        activity.logger.info(f"Starting AdapterTransformWorkflow for ans_id: {identified_item.get('ans_id', 'unknown')}")
+        identified_item = await asyncio.to_thread(
+            identify_source_item, source_content, org
+        )
+        activity.logger.info(
+            f"Successfully identified item: ans_id={identified_item.get('ans_id', 'unknown')}, type={identified_item.get('arc_xp_type', 'unknown')}, converter={identified_item.get('converter_name', 'unknown')}"
+        )
+
+        # Start the transformation sub workflow with fake-news identified_item
+        activity.logger.info(
+            f"Starting AdapterTransformWorkflow for ans_id: {identified_item.get('ans_id', 'unknown')}"
+        )
         client = await Client.connect("localhost:7233")
-        # Temporal start_workflow may accepts one positional workflow argument
+        # Temporal start_workflow accepts one positional workflow argument
         # Pass multiple arguments as a single dict and update workflow to unpack it
         workflow_handle = await client.start_workflow(
             AdapterTransformWorkflow.run,
-            {"org": org, "env": env, "identified_item": identified_item},
+            {
+                "org": org,
+                "env": env,
+                "website": website,
+                "identified_item": identified_item,
+            },
             id=f"transform_{identified_item.get('ans_id', 'unknown')}",
             task_queue=TASK_QUEUE_NAME,
         )
-        activity.logger.info(f"Started transformation workflow with ID: {workflow_handle.id}")
-        
+        activity.logger.info(
+            f"Started transformation workflow with ID: {workflow_handle.id}"
+        )
+
         return identified_item
     except Exception as e:
         activity.logger.error(f"Error identifying content item: {e}")
         raise  # Re-raise the exception to allow Temporal to handle retries
+
+
+def _sync_add_update_inventory(identified_content: dict, env: str, message: str) -> None:
+    """Synchronous helper function to run all inventory operations in a single thread."""
+    from adapter.inventory import FakeNewsToArcInventory
+    
+    # Create inventory instance and perform all operations in the same thread
+    inventory = FakeNewsToArcInventory(env)
+    try:
+        inventory.inventory_db()
+        inventory.load_inventory(
+            identified_content["ans_id"],
+            env,
+            identified_content.get("arc_xp_type"),
+            identified_content.get("content", {}).get("extra_properties", {}).get("identifier", ""),
+            identified_content.get("converter", ""),
+            message
+        )
+    finally:
+        # Always close the connection
+        inventory.conn.close()
+
+
+@activity.defn
+async def add_update_inventory(inventory_data: dict) -> None:
+    identified_content = inventory_data["identified_content"]
+    env = inventory_data["env"]
+    message = inventory_data["message"]
+    activity.logger.info(
+        f"Inventory content item: {identified_content['ans_id']} {identified_content['arc_xp_type']}"
+    )
+    try:
+        # Run all inventory operations in a single thread to avoid SQLite thread issues
+        await asyncio.to_thread(
+            _sync_add_update_inventory,
+            identified_content,
+            env,
+            message
+        )
+    except Exception as e:
+        activity.logger.error(f"Error inventorying content item: {e}")
+        raise  # Re-raise the exception to allow Temporal to handle retries
+
+
+def _get_converter_class(converter_name: str):
+    """
+    Get a converter class by name.
+    """
+    converter_class = CONVERTER_CLASSES.get(converter_name)
+    if converter_class is None:
+        raise ValueError(
+            f"Unknown converter: {converter_name}. Available converters: {list(CONVERTER_CLASSES.keys())}"
+        )
+    return converter_class
+
+@activity.defn
+async def transform_content_item(workflow_data: dict) -> TransformedPayloads:
+    # Unpack workflow data
+    org = workflow_data["org"]
+    env = workflow_data["env"]
+    website = workflow_data["website"]
+    identified_item = workflow_data["identified_item"]
+    
+    ans_id = identified_item["ans_id"]
+    source_data = identified_item["content"]
+    converter_name = identified_item["converter_name"]
+    
+    activity.logger.info(f"Converting {ans_id} {identified_item['arc_xp_type']} using {converter_name}")
+    
+    try:
+        # Get the converter class
+        ConverterClass = _get_converter_class(converter_name)
+        
+        # Run the synchronous converter operations in a thread executor
+        def _sync_convert():
+            # Instantiate the converter
+            converted = ConverterClass(
+                org=org,
+                env=env,
+                website=website,
+                ans_id=ans_id,
+                source_data=source_data,
+            )
+            # Build the ANS
+            converted.build_ans()
+            return converted
+        
+        converted = await asyncio.to_thread(_sync_convert)
+        
+        activity.logger.info(f"Successfully converted {ans_id}. Images to convert: {len(converted.images_to_convert)}")
+        
+        # Return the transformed payloads
+        return TransformedPayloads(
+            mc_payload=converted.mc,
+            image_sources=converted.images_to_convert if converted.images_to_convert else None
+        )
+        
+    except Exception as e:
+        activity.logger.error(f"Error converting content item: {e}")
+        raise  # Re-raise the exception to allow Temporal to handle retries
+
 
 # @activity.defn
 # async def start_sub_workflow_activity(data_from_first_activity: dict) -> None:
