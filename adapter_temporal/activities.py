@@ -5,7 +5,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, List, Optional
-
+from decouple import config
 import aiohttp
 from temporalio import activity
 from temporalio.client import Client
@@ -59,7 +59,7 @@ async def call_extract_api() -> List:
 
 @activity.defn
 async def identify_extract_item(
-    source_content: dict, org: str = "cetest", env: str = "sandbox", website: str = "cetest"
+    source_content: dict, org: str = config("ORG", "undefined"), env: str = config("ENV", "undefined"), website: str = config("WEBSITE", "undefined")
 ) -> dict:
     # TODO make org, env, website be variables that come from environment or script arguments
     # Asynchronously apply the identify action from adapter/identify.py

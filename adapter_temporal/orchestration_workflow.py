@@ -2,6 +2,7 @@ import logging
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, List
+from decouple import config
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
@@ -53,7 +54,7 @@ class TemporalAdapterWorkflow:
             )
             inventory_data = InventoryInput(
                 identified_content=identified_content,
-                env="sandbox",
+                env=config("ENV", "undefined"),
                 message="inventoried",
             )
             await workflow.execute_activity(
@@ -87,24 +88,43 @@ class AdapterTransformWorkflow:
             f"Content type: {identified_item.get('arc_xp_type', 'unknown')}, Converter: {identified_item.get('converter_name', 'unknown')}"
         )
 
+        mc_payloads = []
         # Transform content using the appropriate converter
-        workflow.logger.info(f"Calling transform_content_item activity")
-        transformed_payloads = await workflow.execute_activity(
+        workflow.logger.info("Calling transform_content_item activity")
+        transformed_story = await workflow.execute_activity(
             transform_content_item,
             workflow_data,
             start_to_close_timeout=timedelta(minutes=10),
         )
-        
+        mc_payloads.append(transformed_story.mc_payload)
+
+        # Call inventory activity with message of "transformed"
         workflow.logger.info(
-            f"Successfully transformed {identified_item.get('ans_id', 'unknown')}. "
-            f"Images to convert: {len(transformed_payloads.image_sources) if transformed_payloads.image_sources else 0}"
+            f"Inventorying transformed item {identified_item.get('ans_id', 'unknown')}"
+        )
+        transformed_inventory = InventoryInput(
+            identified_content=identified_item,
+            env=env,
+            message="transformed",
+        )
+        await workflow.execute_activity(
+            add_update_inventory,
+            transformed_inventory.__dict__,
+            start_to_close_timeout=timedelta(seconds=30),
         )
 
-        # TODO: Add loading activity here
+        workflow.logger.info(
+            f"Successfully transformed {identified_item.get('ans_id', 'unknown')}. "
+            f"Images to convert: {len(transformed_story.image_sources) if transformed_story.image_sources else 0}"
+        )
+
+        # TODO: if there are images to convert, run activity to generate all image ANSes.  Transform each image asynchronously. Add the resulting transformed mc_payloads to the mc_payload array.
+
+        # TODO: Add load to Arc XP activity, Use the Bulk Migration Center API [https://dev.arcxp.com/migration-center/developer-docs/sending-multiple-ans-objects-to-arc-xp-services-using-migration-center/].  Arrange first image ANSes then Story ANS, limit of 50
         # - Load content to Arc XP
 
         return {
             "status": "transformed",
             "ans_id": identified_item.get("ans_id"),
-            "transformed_payloads": transformed_payloads.__dict__,
+            "mc_payloads": mc_payloads,
         }
