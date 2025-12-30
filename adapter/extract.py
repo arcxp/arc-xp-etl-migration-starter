@@ -1,5 +1,6 @@
 import requests
 
+
 def extract_cms_source():
     return_data = {}
     source_url = "http://127.0.0.1:8000/"

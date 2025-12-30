@@ -1,89 +1,24 @@
-{
-   "_id":"LJR5N6SXUEYC3FJU6NRNN6RGFU",
-   "canonical_website":"cetest",
-   "content_elements":[
-      {
-         "content":"Prep time: 5 minutes",
-         "type":"text"
+[
+   {
+      "document_id":"LJR5N6SXUEYC3FJU6NRNN6RGFU",
+      "website_id":"cetest",
+      "website_primary_section":{
+         "type":"reference",
+         "referent":{
+            "id":"/recipe",
+            "type":"section",
+            "website":"cetest"
+         }
       },
-      {
-         "content":"Cook time: 10 minutes",
-         "type":"text"
-      },
-      {
-         "content":"Ingredients",
-         "type":"heading1"
-      },
-      {
-         "items":[
-            {
-               "content":"2 large eggs",
-               "type":"text"
-            },
-            {
-               "content":"1 tbsp milk",
-               "type":"text"
-            },
-            {
-               "content":"1 tbsp butter",
-               "type":"text"
-            },
-            {
-               "content":"0.25 tsp salt",
-               "type":"text"
-            },
-            {
-               "content":"0.1 tsp pepper",
-               "type":"text"
+      "website_sections":[
+         {
+            "type":"reference",
+            "referent":{
+               "id":"/recipe",
+               "type":"section",
+               "website":"cetest"
             }
-         ],
-         "list_type":"unordered",
-         "type":"list"
-      },
-      {
-         "content":"Instructions",
-         "type":"heading1"
-      },
-      {
-         "items":[
-            {
-               "content":"In a small bowl, whisk together ""the eggs, milk, salt, and ""pepper.",
-               "type":"text"
-            },
-            {
-               "content":"Melt the butter in a small ""non-stick skillet over medium ""heat.",
-               "type":"text"
-            },
-            {
-               "content":"Pour the egg mixture into the ""skillet. As the eggs set, gently ""push the cooked edges toward the ""center with a spatula, tilting ""the pan to allow the uncooked ""egg to flow underneath.",
-               "type":"text"
-            },
-            {
-               "content":"When the eggs are mostly set but ""the top is still moist, fold the ""omelette in half.",
-               "type":"text"
-            },
-            {
-               "content":"Slide the omelette onto a plate ""and serve immediately.",
-               "type":"text"
-            }
-         ],
-         "list_type":"ordered",
-         "type":"list"
-      }
-   ],
-   "description":{
-      "basic":"A classic, fluffy omelette."
-   },
-   "headlines":{
-      "basic":"Simple Omelette"
-   },
-   "owner":{
-      "id":"sandbox.cetest"
-   },
-   "source":{
-      "source_id":"simple omelette a classic, fluffy omelette.",
-      "system":"fake-news"
-   },
-   "type":"story",
-   "version":"0.10.11"
-}
+         }
+      ]
+   }
+]

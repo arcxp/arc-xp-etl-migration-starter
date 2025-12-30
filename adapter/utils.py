@@ -6,7 +6,7 @@ import uuid
 import six
 
 
-def generate_arc_id(*args, **kwargs):
+def generate_ans_id(*args, **kwargs):
     r"""from_hash(*args, *, as_uuid=False, **kwargs)
     Computes a hash to generate an Arc ID
 

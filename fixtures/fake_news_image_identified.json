@@ -1,0 +1,8 @@
+{
+  "ans_id": "fake-ans-id",
+  "ans_type": "image",
+  "content": {
+    "url": "https://images.pexels.com/photos/177809/pexels-photo-177809.jpeg"
+  },
+  "converter": "ImageConverter"
+}

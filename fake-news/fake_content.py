@@ -1,11 +1,12 @@
+import json
+import pprint
+import random
+import uuid
 from dataclasses import dataclass
+from typing import Dict, List, Optional
+
 from faker import Faker
 from faker.providers import DynamicProvider
-from typing import List, Optional, Dict
-
-import random
-import pprint
-import uuid
 
 news_associations_provider = DynamicProvider(
     provider_name="news_association",
@@ -34,9 +35,29 @@ section_provider = DynamicProvider(
         "Tech",
     ],
 )
+
+image_url_provider = DynamicProvider(
+    provider_name="src",
+    elements=[
+        "https://images.pexels.com/photos/177809/pexels-photo-177809.jpeg",
+        "https://images.pexels.com/photos/416160/pexels-photo-416160.jpeg",
+        "https://images.pexels.com/photos/96428/pexels-photo-96428.jpeg",
+        "https://images.pexels.com/photos/979503/pexels-photo-979503.jpeg",
+        "https://images.pexels.com/photos/2558605/pexels-photo-2558605.jpeg",
+        "https://images.pexels.com/photos/923360/pexels-photo-923360.jpeg",
+        "https://images.pexels.com/photos/991831/pexels-photo-991831.jpeg",
+        "https://images.pexels.com/photos/1573324/pexels-photo-1573324.jpeg",
+        "https://images.pexels.com/photos/33537/cat-animal-cat-portrait-mackerel.jpg",
+        "https://images.pexels.com/photos/193255/pexels-photo-193255.jpeg",
+        "https://images.pexels.com/photos/1049764/pexels-photo-1049764.jpeg",
+        "https://images.pexels.com/photos/804475/pexels-photo-804475.jpeg",
+        "https://images.pexels.com/photos/2870510/pexels-photo-2870510.jpeg",
+    ],
+)
 fake = Faker()
 fake.add_provider(news_associations_provider)
 fake.add_provider(section_provider)
+fake.add_provider(image_url_provider)
 
 
 @dataclass
@@ -65,7 +86,7 @@ def random_iterations():
         insert_at = random.randint(1, num_iterations)
         new_list.insert(
             insert_at,
-            f"{fake.image_url()}/{fake.word()}.jpg",
+            fake.src(),
         )
     return new_list
 
@@ -80,7 +101,7 @@ def article():
         fake.section(),
         fake.sentence(),
         f"{fake.name()}, {fake.news_association()}",
-        f"{fake.image_url()}/{fake.word()}.jpg",
+        fake.src(),
         {"num_content_elements": len(content), "identifier": str(uuid.uuid4())},
     )
     return item
@@ -142,8 +163,33 @@ def article_html_content():
   <li>Vestibulum auctor dapibus neque.</li>
 </ul>						 
 """
-    item.many_lines_of_content = new_content
+    item.many_lines_of_content = json.dumps(new_content)
     item.extra_properties["num_content_elements"] = 1
+    return item
+
+
+def article_recipie():
+    item = {
+        "name": "Simple Omelette",
+        "description": "A classic, fluffy omelette.",
+        "servings": 1,
+        "prep_time_minutes": 5,
+        "cook_time_minutes": 10,
+        "ingredients": [
+            {"item": "eggs", "quantity": 2, "unit": "large"},
+            {"item": "milk", "quantity": 1, "unit": "tbsp"},
+            {"item": "butter", "quantity": 1, "unit": "tbsp"},
+            {"item": "salt", "quantity": 0.25, "unit": "tsp"},
+            {"item": "pepper", "quantity": 0.1, "unit": "tsp"},
+        ],
+        "recipe_steps": {
+            "0": "In a small bowl, whisk together the eggs, milk, salt, and pepper.",
+            "1": "Melt the butter in a small non-stick skillet over medium heat.",
+            "2": "Pour the egg mixture into the skillet. As the eggs set, gently push the cooked edges toward the center with a spatula, tilting the pan to allow the uncooked egg to flow underneath.",
+            "3": "When the eggs are mostly set but the top is still moist, fold the omelette in half.",
+            "4": "Slide the omelette onto a plate and serve immediately.",
+        },
+    }
     return item
 
 
@@ -159,4 +205,10 @@ def set_of_articles():
         else:
             articles.append(article().__dict__)
     articles.append(article_html_content().__dict__)
+    articles.append(article_recipie())
     return articles
+
+
+if __name__ == "__main__":
+    articles = set_of_articles()
+    pprint.pprint(articles)
