@@ -25,7 +25,15 @@ This setup provides a convenient way to develop and test Temporal applications l
 
 ![](../documentation/temporal-server-workflows-dashboard.jpg)
 
-2. In another terminal, start the fake-news API, (see `/adapter/ReadMe.md`). You can view the feed in your browser at `http://127.0.0.1:8000`
+3. In another terminal, start the fake-news API, (see `/adapter/ReadMe.md`). You can view the feed in your browser at `http://127.0.0.1:8000`
+
+4. In another terminal, run the project venv and start the Temporal Worker
+
+```python run_worker.py ```
+
+5. In another terminal, run the project venv and start the Temporal Workflow
+
+``` python adapter_temporal/run_workflow.py ```
 
 ### Orchestration
 

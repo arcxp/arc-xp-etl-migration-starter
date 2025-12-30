@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import timedelta
@@ -9,8 +10,10 @@ from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
     from activities import (add_update_inventory, call_extract_api,
-                            identify_extract_item, transform_content_item)
+                            identify_extract_item, transform_content_item,
+                            transform_image_item)
 
+ENV=config("ENV", "undefined")
 
 @dataclass
 class InventoryInput:
@@ -54,7 +57,7 @@ class TemporalAdapterWorkflow:
             )
             inventory_data = InventoryInput(
                 identified_content=identified_content,
-                env=config("ENV", "undefined"),
+                env=ENV,
                 message="inventoried",
             )
             await workflow.execute_activity(
@@ -118,7 +121,36 @@ class AdapterTransformWorkflow:
             f"Images to convert: {len(transformed_story.image_sources) if transformed_story.image_sources else 0}"
         )
 
-        # TODO: if there are images to convert, run activity to generate all image ANSes.  Transform each image asynchronously. Add the resulting transformed mc_payloads to the mc_payload array.
+        # Transform images if there are any to convert
+        if transformed_story.image_sources:
+            workflow.logger.info(
+                f"Converting {len(transformed_story.image_sources)} images asynchronously"
+            )
+            # Transform each image asynchronously
+            image_tasks = []
+            for image_source in transformed_story.image_sources:
+                image_data = {
+                    "org": org,
+                    "env": env,
+                    "url": image_source["url"],
+                }
+                image_tasks.append(
+                    workflow.execute_activity(
+                        transform_image_item,
+                        image_data,
+                        start_to_close_timeout=timedelta(minutes=5),
+                    )
+                )
+            
+            # Wait for all image transformations to complete
+            image_payloads = await asyncio.gather(*image_tasks)
+            
+            # Add image payloads to mc_payloads array (images first, then story)
+            mc_payloads = image_payloads + mc_payloads
+            
+            workflow.logger.info(
+                f"Successfully converted {len(image_payloads)} images"
+            )
 
         # TODO: Add load to Arc XP activity, Use the Bulk Migration Center API [https://dev.arcxp.com/migration-center/developer-docs/sending-multiple-ans-objects-to-arc-xp-services-using-migration-center/].  Arrange first image ANSes then Story ANS, limit of 50
         # - Load content to Arc XP

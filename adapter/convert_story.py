@@ -223,7 +223,7 @@ class StoryConverter:
         # add the image url to the list of images that need to be turned into image ANS, use the format we wrote into identifier method
         # generate the image ans id
         self.images_to_convert.append({"url": text})
-        image_ans_id = generate_ans_id(text.lower())
+        image_ans_id = generate_ans_id(text.lower(), self.org)
         reference = self.image_reference
         reference["_id"] = reference["referent"]["id"] = image_ans_id
         # set an optional field in the reference for documentation purposes

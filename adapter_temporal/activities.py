@@ -80,8 +80,10 @@ async def identify_extract_item(
         )
 
         # Start the transformation sub workflow with fake-news identified_item
+        content_type = identified_item.get('arc_xp_type', 'unknown')
+        ans_id = identified_item.get('ans_id', 'unknown')
         activity.logger.info(
-            f"Starting AdapterTransformWorkflow for ans_id: {identified_item.get('ans_id', 'unknown')}"
+            f"Starting AdapterTransformWorkflow for ans_id: {ans_id}"
         )
         client = await Client.connect("localhost:7233")
         # Temporal start_workflow accepts one positional workflow argument
@@ -94,7 +96,7 @@ async def identify_extract_item(
                 "website": website,
                 "identified_item": identified_item,
             },
-            id=f"transform_{identified_item.get('ans_id', 'unknown')}",
+            id=f"transform_{content_type}_{ans_id}",
             task_queue=TASK_QUEUE_NAME,
         )
         activity.logger.info(
@@ -159,6 +161,55 @@ def _get_converter_class(converter_name: str):
             f"Unknown converter: {converter_name}. Available converters: {list(CONVERTER_CLASSES.keys())}"
         )
     return converter_class
+
+@activity.defn
+async def transform_image_item(image_data: dict) -> dict:
+    """Transform a single image URL to ANS format and return MC payload."""
+    org = image_data["org"]
+    env = image_data["env"]
+    image_url = image_data["url"]
+    
+    activity.logger.info(f"Converting image: {image_url}")
+    
+    try:
+        # Import here to avoid issues with Temporal's import restrictions
+        from adapter.convert_image import ImageConverter
+        from adapter.utils import generate_ans_id
+        
+        # Generate ANS ID from image URL (include org for consistency with story IDs)
+        image_ans_id = generate_ans_id(image_url.lower(), org)
+        
+        # Run the synchronous converter operations in a thread executor
+        def _sync_convert_image():
+            # Create source data dict for ImageConverter
+            source_data = {"url": image_url}
+            
+            # Instantiate the image converter
+            converted = ImageConverter(
+                org=org,
+                env=env,
+                ans_id=image_ans_id,
+                source_data=source_data,
+            )
+            # Build the ANS
+            converted.build_ans()
+            return converted
+        
+        converted = await asyncio.to_thread(_sync_convert_image)
+        
+        # Create MC payload for image (images don't have circulations)
+        mc_payload = {
+            "ANS": converted.ans,
+            "arcAdditionalProperties": {},
+        }
+        
+        activity.logger.info(f"Successfully converted image {image_ans_id}")
+        return mc_payload
+        
+    except Exception as e:
+        activity.logger.error(f"Error converting image {image_url}: {e}")
+        raise  # Re-raise the exception to allow Temporal to handle retries
+
 
 @activity.defn
 async def transform_content_item(workflow_data: dict) -> TransformedPayloads:

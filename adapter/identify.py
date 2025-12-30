@@ -113,16 +113,14 @@ def set_ans_id(content_item: ContentItem, org: str = None):
     # 2. it is useful to calculate the arc id early even before the transformation.
     # then the id can be stored in an inventory database and used to track the health of this item's ingestion
     #
-    # 3. include the org id as part of text that is used to generate the ans id when generating for a story
-    # but when generating the ans id for an image, do not include the org id.
+    # 3. include the org id as part of text that is used to generate the ans id when generating for a story or image.
     # including the org id adds more variablility to ensure that the same text used by another client does not create a clashing ans id.
-    # this level of caution isn't necessary for image ans ids.
     if content_item.content.get("extra_properties", {}).get("identifier"):
         content_item.ans_id = generate_ans_id(
             (content_item.content.get("extra_properties").get("identifier")), org
         )
     elif content_item.arc_xp_type == "image":
-        content_item.ans_id = generate_ans_id(content_item.content.get("url"))
+        content_item.ans_id = generate_ans_id(content_item.content.get("url"), org)
     else:
         raise MissingArcIdException
 
