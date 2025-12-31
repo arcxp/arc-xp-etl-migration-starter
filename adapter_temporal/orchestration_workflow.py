@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 from dataclasses import dataclass
 from datetime import timedelta
@@ -12,7 +13,7 @@ with workflow.unsafe.imports_passed_through():
     from activities import (add_update_inventory, call_extract_api,
                             identify_extract_item, transform_content_item,
                             transform_image_item)
-    from adapter_temporal.dataclasses import ImageData, TransformWorkflowData
+    from adapter_temporal.workflow_dataclasses import ImageData, TransformWorkflowData
 
 ENV=config("ENV", "undefined")
 
@@ -46,6 +47,19 @@ class TemporalAdapterWorkflow:
                 item,  # Data passed here
                 schedule_to_close_timeout=timedelta(minutes=5),
             )
+            
+            # Check if identification failed (returned None)
+            if identified_content is None:
+                workflow.logger.error(
+                    f"Failed to identify item {idx}/{len(extract_result)}. "
+                    f"Skipping this item and continuing with next."
+                )
+                # Log source content since we can't write to database without ans_id
+                workflow.logger.error(
+                    f"Source content that failed identification: {json.dumps(item, indent=2)}"
+                )
+                continue  # Skip to next item without processing further
+            
             identified_items.append(identified_content)
             workflow.logger.info(
                 f"Item {idx} identified: ans_id={identified_content.get('ans_id', 'unknown')}, type={identified_content.get('arc_xp_type', 'unknown')}"
@@ -101,17 +115,27 @@ class AdapterTransformWorkflow:
                 f"Failed to transform story {workflow_data.identified_item.get('ans_id', 'unknown')}. "
                 f"Skipping this item and continuing with next."
             )
-            # Update inventory with error message
-            error_inventory = InventoryInput(
-                identified_content=workflow_data.identified_item,
-                env=workflow_data.env,
-                message="transformation_failed",
+            # Log source content since we may not be able to write to database
+            source_content = workflow_data.identified_item.get("content", {})
+            workflow.logger.error(
+                f"Source content that failed transformation: {json.dumps(source_content, indent=2)}"
             )
-            await workflow.execute_activity(
-                add_update_inventory,
-                error_inventory.__dict__,
-                start_to_close_timeout=timedelta(seconds=30),
-            )
+            # Try to update inventory with error message (may fail if ans_id is missing)
+            try:
+                error_inventory = InventoryInput(
+                    identified_content=workflow_data.identified_item,
+                    env=workflow_data.env,
+                    message="transformation_failed",
+                )
+                await workflow.execute_activity(
+                    add_update_inventory,
+                    error_inventory.__dict__,
+                    start_to_close_timeout=timedelta(seconds=30),
+                )
+            except Exception as inv_error:
+                workflow.logger.warning(
+                    f"Could not write inventory record for failed transformation: {inv_error}"
+                )
             # Return early - don't process images or add to mc_payloads
             return {
                 "status": "failed",

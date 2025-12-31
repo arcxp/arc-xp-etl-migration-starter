@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import os
 import sys
@@ -30,7 +31,7 @@ CONVERTER_CLASSES = {
     "ImageConverter": ImageConverter,
 }
 
-from adapter_temporal.dataclasses import (
+from adapter_temporal.workflow_dataclasses import (
     ImageData,
     TransformedPayloads,
     TransformWorkflowData,
@@ -107,8 +108,16 @@ async def identify_extract_item(
 
         return identified_item
     except Exception as e:
-        activity.logger.error(f"Error identifying content item: {e}")
-        raise  # Re-raise the exception to allow Temporal to handle retries
+        # Log the error but don't retry - return None to indicate failure
+        activity.logger.error(
+            f"Error identifying content item: {e}",
+            exc_info=True
+        )
+        # Log source content since we can't write to database without ans_id
+        activity.logger.error(
+            f"Source content that failed identification: {json.dumps(source_content, indent=2)}"
+        )
+        return None  # Return None to indicate failure without triggering retries
 
 
 def _sync_add_update_inventory(identified_content: dict, env: str, message: str) -> None:
@@ -124,7 +133,7 @@ def _sync_add_update_inventory(identified_content: dict, env: str, message: str)
             env,
             identified_content.get("arc_xp_type"),
             identified_content.get("content", {}).get("extra_properties", {}).get("identifier", ""),
-            identified_content.get("converter", ""),
+            identified_content.get("converter_name", ""),
             message
         )
     finally:

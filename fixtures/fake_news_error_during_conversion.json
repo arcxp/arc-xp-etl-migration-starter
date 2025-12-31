@@ -1,0 +1,18 @@
+{
+  "headline": "This fake news should error during conversion",
+  "publish_date": "not-a-valid-date-format",
+  "many_lines_of_content": [
+    "Some content here",
+    "More content there"
+  ],
+  "section": "Elections",
+  "blurb": "This will cause errors",
+  "author": "Ronald McErrorson, Reuters",
+  "hero": "https://images.pexels.com/photos/96428/pexels-photo-96428.jpeg",
+  "url": "https://example.com/story",
+  "extra_properties": {
+    "num_content_elements": 10,
+    "identifier": "abcec18c-11df-47bc-8505-1ee8a9f565e5"
+  }
+}
+

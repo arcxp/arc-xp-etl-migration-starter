@@ -1,0 +1,12 @@
+{
+  "headline": "This fake news should error during identification",
+  "publish_date": "2015-10-20T22:42:10.899059",
+  "many_lines_of_content": {},
+  "section": "Elections",
+  "blurb": "",
+  "author": "Ronald McErrorson, Reuters",
+  "hero": "x",
+  "extra_properties": {
+    "num_content_elements": 10
+  }
+}
