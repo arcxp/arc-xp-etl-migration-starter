@@ -6,3 +6,4 @@ venv/
 /temporal-samples-python/
 __pycache__/
 *.idea*
+*.db

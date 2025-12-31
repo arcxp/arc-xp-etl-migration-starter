@@ -30,10 +30,11 @@ CONVERTER_CLASSES = {
     "ImageConverter": ImageConverter,
 }
 
-@dataclass
-class TransformedPayloads:
-    mc_payload: dict
-    image_sources: Optional[List] = None
+from adapter_temporal.dataclasses import (
+    ImageData,
+    TransformedPayloads,
+    TransformWorkflowData,
+)
 
 
 @activity.defn
@@ -87,15 +88,16 @@ async def identify_extract_item(
         )
         client = await Client.connect("localhost:7233")
         # Temporal start_workflow accepts one positional workflow argument
-        # Pass multiple arguments as a single dict and update workflow to unpack it
+        # Pass workflow data as a dataclass instance
+        workflow_data = TransformWorkflowData(
+            org=org,
+            env=env,
+            website=website,
+            identified_item=identified_item,
+        )
         workflow_handle = await client.start_workflow(
             AdapterTransformWorkflow.run,
-            {
-                "org": org,
-                "env": env,
-                "website": website,
-                "identified_item": identified_item,
-            },
+            workflow_data,
             id=f"transform_{content_type}_{ans_id}",
             task_queue=TASK_QUEUE_NAME,
         )
@@ -163,31 +165,27 @@ def _get_converter_class(converter_name: str):
     return converter_class
 
 @activity.defn
-async def transform_image_item(image_data: dict) -> dict:
-    """Transform a single image URL to ANS format and return MC payload."""
-    org = image_data["org"]
-    env = image_data["env"]
-    image_url = image_data["url"]
-    
-    activity.logger.info(f"Converting image: {image_url}")
+async def transform_image_item(image_data: ImageData) -> dict:
+    """Transform a single image URL to ans ANS object and return Migration Center payload."""
+    activity.logger.info(f"Converting image: {image_data.url}")
     
     try:
         # Import here to avoid issues with Temporal's import restrictions
         from adapter.convert_image import ImageConverter
         from adapter.utils import generate_ans_id
         
-        # Generate ANS ID from image URL (include org for consistency with story IDs)
-        image_ans_id = generate_ans_id(image_url.lower(), org)
+        # Generate ANS ID from image URL
+        image_ans_id = generate_ans_id(image_data.url.lower(), image_data.org)
         
         # Run the synchronous converter operations in a thread executor
         def _sync_convert_image():
             # Create source data dict for ImageConverter
-            source_data = {"url": image_url}
+            source_data = {"url": image_data.url}
             
             # Instantiate the image converter
             converted = ImageConverter(
-                org=org,
-                env=env,
+                org=image_data.org,
+                env=image_data.env,
                 ans_id=image_ans_id,
                 source_data=source_data,
             )
@@ -197,7 +195,7 @@ async def transform_image_item(image_data: dict) -> dict:
         
         converted = await asyncio.to_thread(_sync_convert_image)
         
-        # Create MC payload for image (images don't have circulations)
+        # Create Migration Center payload for image (images don't have circulations or publish commands)
         mc_payload = {
             "ANS": converted.ans,
             "arcAdditionalProperties": {},
@@ -207,23 +205,17 @@ async def transform_image_item(image_data: dict) -> dict:
         return mc_payload
         
     except Exception as e:
-        activity.logger.error(f"Error converting image {image_url}: {e}")
+        activity.logger.error(f"Error converting image {image_data.url}: {e}")
         raise  # Re-raise the exception to allow Temporal to handle retries
 
 
 @activity.defn
-async def transform_content_item(workflow_data: dict) -> TransformedPayloads:
-    # Unpack workflow data
-    org = workflow_data["org"]
-    env = workflow_data["env"]
-    website = workflow_data["website"]
-    identified_item = workflow_data["identified_item"]
+async def transform_content_item(workflow_data: TransformWorkflowData) -> Optional[TransformedPayloads]:
+    ans_id = workflow_data.identified_item["ans_id"]
+    source_data = workflow_data.identified_item["content"]
+    converter_name = workflow_data.identified_item["converter_name"]
     
-    ans_id = identified_item["ans_id"]
-    source_data = identified_item["content"]
-    converter_name = identified_item["converter_name"]
-    
-    activity.logger.info(f"Converting {ans_id} {identified_item['arc_xp_type']} using {converter_name}")
+    activity.logger.info(f"Converting {ans_id} {workflow_data.identified_item['arc_xp_type']} using {converter_name}")
     
     try:
         # Get the converter class
@@ -233,9 +225,9 @@ async def transform_content_item(workflow_data: dict) -> TransformedPayloads:
         def _sync_convert():
             # Instantiate the converter
             converted = ConverterClass(
-                org=org,
-                env=env,
-                website=website,
+                org=workflow_data.org,
+                env=workflow_data.env,
+                website=workflow_data.website,
                 ans_id=ans_id,
                 source_data=source_data,
             )
@@ -254,16 +246,12 @@ async def transform_content_item(workflow_data: dict) -> TransformedPayloads:
         )
         
     except Exception as e:
-        activity.logger.error(f"Error converting content item: {e}")
-        raise  # Re-raise the exception to allow Temporal to handle retries
+        # Log the error but don't retry - return None to indicate failure
+        activity.logger.error(
+            f"Error converting content item {ans_id} (type: {workflow_data.identified_item.get('arc_xp_type', 'unknown')}, "
+            f"converter: {converter_name}): {e}",
+            exc_info=True
+        )
+        return None  # Return None to indicate failure without triggering retries
 
 
-# @activity.defn
-# async def start_sub_workflow_activity(data_from_first_activity: dict) -> None:
-#     client = await Client.connect("localhost:7233")  # Connect to your Temporal server
-#     await client.start_workflow(
-#         YourSubWorkflow.run,  # The workflow function to start
-#         data_item,
-#         id=f"sub_workflow_id_{data_item}",  # Unique ID for each sub-workflow
-#         task_queue="your-sub-workflow-task-queue",
-#     )

@@ -12,6 +12,7 @@ with workflow.unsafe.imports_passed_through():
     from activities import (add_update_inventory, call_extract_api,
                             identify_extract_item, transform_content_item,
                             transform_image_item)
+    from adapter_temporal.dataclasses import ImageData, TransformWorkflowData
 
 ENV=config("ENV", "undefined")
 
@@ -74,21 +75,15 @@ class TemporalAdapterWorkflow:
 @workflow.defn
 class AdapterTransformWorkflow:
     @workflow.run
-    async def run(self, workflow_data: dict) -> dict:
+    async def run(self, workflow_data: TransformWorkflowData) -> dict:
         # Set up logging
         logging.basicConfig(level=logging.INFO)
 
-        # Unpack the workflow data
-        org = workflow_data["org"]
-        env = workflow_data["env"]
-        website = workflow_data["website"]
-        identified_item = workflow_data["identified_item"]
-
         workflow.logger.info(
-            f"Starting AdapterTransformWorkflow for ans_id: {identified_item.get('ans_id', 'unknown')}"
+            f"Starting AdapterTransformWorkflow for ans_id: {workflow_data.identified_item.get('ans_id', 'unknown')}"
         )
         workflow.logger.info(
-            f"Content type: {identified_item.get('arc_xp_type', 'unknown')}, Converter: {identified_item.get('converter_name', 'unknown')}"
+            f"Content type: {workflow_data.identified_item.get('arc_xp_type', 'unknown')}, Converter: {workflow_data.identified_item.get('converter_name', 'unknown')}"
         )
 
         mc_payloads = []
@@ -99,15 +94,40 @@ class AdapterTransformWorkflow:
             workflow_data,
             start_to_close_timeout=timedelta(minutes=10),
         )
+        
+        # Check if story conversion failed (returned None)
+        if transformed_story is None:
+            workflow.logger.error(
+                f"Failed to transform story {workflow_data.identified_item.get('ans_id', 'unknown')}. "
+                f"Skipping this item and continuing with next."
+            )
+            # Update inventory with error message
+            error_inventory = InventoryInput(
+                identified_content=workflow_data.identified_item,
+                env=workflow_data.env,
+                message="transformation_failed",
+            )
+            await workflow.execute_activity(
+                add_update_inventory,
+                error_inventory.__dict__,
+                start_to_close_timeout=timedelta(seconds=30),
+            )
+            # Return early - don't process images or add to mc_payloads
+            return {
+                "status": "failed",
+                "ans_id": workflow_data.identified_item.get("ans_id"),
+                "mc_payloads": [],
+            }
+        
         mc_payloads.append(transformed_story.mc_payload)
 
         # Call inventory activity with message of "transformed"
         workflow.logger.info(
-            f"Inventorying transformed item {identified_item.get('ans_id', 'unknown')}"
+            f"Inventorying transformed item {workflow_data.identified_item.get('ans_id', 'unknown')}"
         )
         transformed_inventory = InventoryInput(
-            identified_content=identified_item,
-            env=env,
+            identified_content=workflow_data.identified_item,
+            env=workflow_data.env,
             message="transformed",
         )
         await workflow.execute_activity(
@@ -117,7 +137,7 @@ class AdapterTransformWorkflow:
         )
 
         workflow.logger.info(
-            f"Successfully transformed {identified_item.get('ans_id', 'unknown')}. "
+            f"Successfully transformed {workflow_data.identified_item.get('ans_id', 'unknown')}. "
             f"Images to convert: {len(transformed_story.image_sources) if transformed_story.image_sources else 0}"
         )
 
@@ -129,11 +149,11 @@ class AdapterTransformWorkflow:
             # Transform each image asynchronously
             image_tasks = []
             for image_source in transformed_story.image_sources:
-                image_data = {
-                    "org": org,
-                    "env": env,
-                    "url": image_source["url"],
-                }
+                image_data = ImageData(
+                    org=workflow_data.org,
+                    env=workflow_data.env,
+                    url=image_source["url"],
+                )
                 image_tasks.append(
                     workflow.execute_activity(
                         transform_image_item,
@@ -157,6 +177,6 @@ class AdapterTransformWorkflow:
 
         return {
             "status": "transformed",
-            "ans_id": identified_item.get("ans_id"),
+            "ans_id": workflow_data.identified_item.get("ans_id"),
             "mc_payloads": mc_payloads,
         }

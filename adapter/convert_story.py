@@ -166,7 +166,7 @@ class StoryConverter:
             name = self.source_data.get("section", "").lower()
         section_reference = self.section_reference
         section = f"/{name}"
-        section_reference["referent"]["_id"] = section
+        section_reference["referent"]["id"] = section
         if primary:
             self.circulation["website_primary_section"] = section_reference
         self.circulation["website_sections"].append(section_reference)
