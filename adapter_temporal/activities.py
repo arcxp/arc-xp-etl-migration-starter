@@ -30,7 +30,9 @@ CONVERTER_CLASSES = {
 }
 
 from adapter_temporal.workflow_dataclasses import (
+    IdentifiedItem,
     ImageData,
+    InventoryInput,
     LoadWorkflowData,
     TransformedPayloads,
     TransformWorkflowData,
@@ -73,18 +75,23 @@ async def identify_extract_item(
             AdapterTransformWorkflow
 
         # Run the synchronous identify function in a thread executor to make it async
-        identified_item = await asyncio.to_thread(
+        identified_item_dict = await asyncio.to_thread(
             identify_source_item, source_content, org
         )
+        # Convert dict to IdentifiedItem dataclass
+        identified_item = IdentifiedItem(
+            ans_id=identified_item_dict.get("ans_id", ""),
+            arc_xp_type=identified_item_dict.get("arc_xp_type", ""),
+            converter_name=identified_item_dict.get("converter_name", ""),
+            content=identified_item_dict.get("content", {}),
+        )
         activity.logger.info(
-            f"Successfully identified item: ans_id={identified_item.get('ans_id', 'unknown')}, type={identified_item.get('arc_xp_type', 'unknown')}, converter={identified_item.get('converter_name', 'unknown')}"
+            f"Successfully identified item: ans_id={identified_item.ans_id}, type={identified_item.arc_xp_type}, converter={identified_item.converter_name}"
         )
 
         # Start the transformation sub workflow with fake-news identified_item
-        content_type = identified_item.get('arc_xp_type', 'unknown')
-        ans_id = identified_item.get('ans_id', 'unknown')
         activity.logger.info(
-            f"Starting AdapterTransformWorkflow for ans_id: {ans_id}"
+            f"Starting AdapterTransformWorkflow for ans_id: {identified_item.ans_id}"
         )
         client = await Client.connect("localhost:7233")
         # Temporal start_workflow accepts one positional workflow argument
@@ -98,14 +105,16 @@ async def identify_extract_item(
         workflow_handle = await client.start_workflow(
             AdapterTransformWorkflow.run,
             workflow_data,
-            id=f"transform_{content_type}_{ans_id}",
+            id=f"transform_{identified_item.arc_xp_type}_{identified_item.ans_id}",
             task_queue=TASK_QUEUE_NAME,
         )
         activity.logger.info(
             f"Started transformation workflow with ID: {workflow_handle.id}"
         )
 
-        return identified_item
+        # Return as dict for compatibility with existing code
+        return identified_item.__dict__
+
     except Exception as e:
         # Log the error but don't retry - return None to indicate failure
         activity.logger.error(
@@ -119,7 +128,7 @@ async def identify_extract_item(
         return None  # Return None to indicate failure without triggering retries
 
 
-def _sync_add_update_inventory(identified_content: dict, env: str, message: str) -> None:
+def _sync_add_update_inventory(identified_content: IdentifiedItem, env: str, message: str) -> None:
     """Synchronous helper function to run all inventory operations in a single thread."""
     from adapter.inventory import FakeNewsToArcInventory
     
@@ -128,11 +137,11 @@ def _sync_add_update_inventory(identified_content: dict, env: str, message: str)
     try:
         inventory.inventory_db()
         inventory.load_inventory(
-            identified_content["ans_id"],
+            identified_content.ans_id,
             env,
-            identified_content.get("arc_xp_type"),
-            identified_content.get("content", {}).get("extra_properties", {}).get("identifier", ""),
-            identified_content.get("converter_name", ""),
+            identified_content.arc_xp_type,
+            identified_content.content.get("extra_properties", {}).get("identifier", ""),
+            identified_content.converter_name,
             message
         )
     finally:
@@ -141,20 +150,17 @@ def _sync_add_update_inventory(identified_content: dict, env: str, message: str)
 
 
 @activity.defn
-async def add_update_inventory(inventory_data: dict) -> None:
-    identified_content = inventory_data["identified_content"]
-    env = inventory_data["env"]
-    message = inventory_data["message"]
+async def add_update_inventory(inventory_data: InventoryInput) -> None:
     activity.logger.info(
-        f"Inventory content item: {identified_content['ans_id']} {identified_content['arc_xp_type']}"
+        f"Inventory content item: {inventory_data.identified_content.ans_id} {inventory_data.identified_content.arc_xp_type}"
     )
     try:
         # Run all inventory operations in a single thread to avoid SQLite thread issues
         await asyncio.to_thread(
             _sync_add_update_inventory,
-            identified_content,
-            env,
-            message
+            inventory_data.identified_content,
+            inventory_data.env,
+            inventory_data.message
         )
     except Exception as e:
         activity.logger.error(f"Error inventorying content item: {e}")
@@ -219,11 +225,11 @@ async def transform_image_item(image_data: ImageData) -> dict:
 
 @activity.defn
 async def transform_content_item(workflow_data: TransformWorkflowData) -> Optional[TransformedPayloads]:
-    ans_id = workflow_data.identified_item["ans_id"]
-    source_data = workflow_data.identified_item["content"]
-    converter_name = workflow_data.identified_item["converter_name"]
+    ans_id = workflow_data.identified_item.ans_id
+    source_data = workflow_data.identified_item.content
+    converter_name = workflow_data.identified_item.converter_name
     
-    activity.logger.info(f"Converting {ans_id} {workflow_data.identified_item['arc_xp_type']} using {converter_name}")
+    activity.logger.info(f"Converting {ans_id} {workflow_data.identified_item.arc_xp_type} using {converter_name}")
     
     try:
         # Get the converter class
@@ -256,7 +262,7 @@ async def transform_content_item(workflow_data: TransformWorkflowData) -> Option
     except Exception as e:
         # Log the error but don't retry - return None to indicate failure
         activity.logger.error(
-            f"Error converting content item {ans_id} (type: {workflow_data.identified_item.get('arc_xp_type', 'unknown')}, "
+            f"Error converting content item {ans_id} (type: {workflow_data.identified_item.arc_xp_type}, "
             f"converter: {converter_name}): {e}",
             exc_info=True
         )

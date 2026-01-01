@@ -9,11 +9,19 @@ class TransformedPayloads:
 
 
 @dataclass
+class IdentifiedItem:
+    ans_id: str
+    arc_xp_type: str
+    converter_name: str
+    content: dict
+
+
+@dataclass
 class TransformWorkflowData:
     org: str
     env: str
     website: str
-    identified_item: dict
+    identified_item: IdentifiedItem
 
 
 @dataclass
@@ -30,4 +38,11 @@ class LoadWorkflowData:
     env: str
     website: str
     story_arc_id: str
+
+
+@dataclass
+class InventoryInput:
+    identified_content: IdentifiedItem
+    env: str
+    message: str
 

@@ -12,16 +12,11 @@ with workflow.unsafe.imports_passed_through():
     from activities import (add_update_inventory, call_extract_api,
                             identify_extract_item, load_to_arcxp,
                             transform_content_item, transform_image_item)
-    from adapter_temporal.workflow_dataclasses import (ImageData, LoadWorkflowData,
+    from adapter_temporal.workflow_dataclasses import (IdentifiedItem, ImageData,
+                                                       InventoryInput, LoadWorkflowData,
                                                        TransformWorkflowData)
 
 ENV=config("ENV", "undefined")
-
-@dataclass
-class InventoryInput:
-    identified_content: dict
-    env: str
-    message: str
 
 
 @workflow.defn
@@ -61,23 +56,26 @@ class TemporalAdapterWorkflow:
                 continue  # Skip to next item without processing further
             
             identified_items.append(identified_content)
-            workflow.logger.info(
-                f"Item {idx} identified: ans_id={identified_content.get('ans_id', 'unknown')}, type={identified_content.get('arc_xp_type', 'unknown')}"
-            )
 
-            # call the third Activity, adding inventory record
-            # TODO make org, env, website be variables that come from environment or script arguments
+            # Convert dict to IdentifiedItem dataclass
+            identified_item = IdentifiedItem(
+                ans_id=identified_content.get("ans_id", ""),
+                arc_xp_type=identified_content.get("arc_xp_type", ""),
+                converter_name=identified_content.get("converter_name", ""),
+                content=identified_content.get("content", {}),
+            )
+            # Update inventory database with identified item status
             workflow.logger.info(
-                f"Inventorying item {identified_content['ans_id']} {identified_content['arc_xp_type']}"
+                f"Inventorying identified item {idx}: {identified_item.ans_id} {identified_item.arc_xp_type}"
             )
             inventory_data = InventoryInput(
-                identified_content=identified_content,
+                identified_content=identified_item,
                 env=ENV,
                 message="inventoried",
             )
             await workflow.execute_activity(
                 add_update_inventory,
-                inventory_data.__dict__,
+                inventory_data,
                 start_to_close_timeout=timedelta(seconds=30),
             )
         workflow.logger.info(
@@ -94,10 +92,10 @@ class AdapterTransformWorkflow:
         logging.basicConfig(level=logging.INFO)
 
         workflow.logger.info(
-            f"Starting AdapterTransformWorkflow for ans_id: {workflow_data.identified_item.get('ans_id', 'unknown')}"
+            f"Starting AdapterTransformWorkflow for ans_id: {workflow_data.identified_item.ans_id}"
         )
         workflow.logger.info(
-            f"Content type: {workflow_data.identified_item.get('arc_xp_type', 'unknown')}, Converter: {workflow_data.identified_item.get('converter_name', 'unknown')}"
+            f"Content type: {workflow_data.identified_item.arc_xp_type}, Converter: {workflow_data.identified_item.converter_name}"
         )
 
         mc_payloads = []
@@ -112,13 +110,12 @@ class AdapterTransformWorkflow:
         # Check if story conversion failed (returned None)
         if transformed_story is None:
             workflow.logger.error(
-                f"Failed to transform story {workflow_data.identified_item.get('ans_id', 'unknown')}. "
+                f"Failed to transform story {workflow_data.identified_item.ans_id}. "
                 f"Skipping this item and continuing with next."
             )
             # Log source content since we may not be able to write to database
-            source_content = workflow_data.identified_item.get("content", {})
             workflow.logger.error(
-                f"Source content that failed transformation: {json.dumps(source_content, indent=2)}"
+                f"Source content that failed transformation: {json.dumps(workflow_data.identified_item.content, indent=2)}"
             )
             # Try to update inventory with error message (may fail if ans_id is missing)
             try:
@@ -129,7 +126,7 @@ class AdapterTransformWorkflow:
                 )
                 await workflow.execute_activity(
                     add_update_inventory,
-                    error_inventory.__dict__,
+                    error_inventory,
                     start_to_close_timeout=timedelta(seconds=30),
                 )
             except Exception as inv_error:
@@ -139,7 +136,7 @@ class AdapterTransformWorkflow:
             # Return early - don't process images or add to mc_payloads
             return {
                 "status": "failed",
-                "ans_id": workflow_data.identified_item.get("ans_id"),
+                "ans_id": workflow_data.identified_item.ans_id,
                 "mc_payloads": [],
             }
         
@@ -147,7 +144,7 @@ class AdapterTransformWorkflow:
 
         # Call inventory activity with message of "transformed"
         workflow.logger.info(
-            f"Inventorying transformed item {workflow_data.identified_item.get('ans_id', 'unknown')}"
+            f"Inventorying transformed item {workflow_data.identified_item.ans_id}"
         )
         transformed_inventory = InventoryInput(
             identified_content=workflow_data.identified_item,
@@ -156,12 +153,12 @@ class AdapterTransformWorkflow:
         )
         await workflow.execute_activity(
             add_update_inventory,
-            transformed_inventory.__dict__,
+            transformed_inventory,
             start_to_close_timeout=timedelta(seconds=30),
         )
 
         workflow.logger.info(
-            f"Successfully transformed {workflow_data.identified_item.get('ans_id', 'unknown')}. "
+            f"Successfully transformed {workflow_data.identified_item.ans_id}. "
             f"Images to convert: {len(transformed_story.image_sources) if transformed_story.image_sources else 0}"
         )
 
@@ -199,27 +196,23 @@ class AdapterTransformWorkflow:
         # Load content to Arc XP using Bulk Migration Center API
         # Images are first in mc_payloads, then story
         workflow.logger.info(
-            f"Loading {len(mc_payloads)} payloads to Arc XP for story {workflow_data.identified_item.get('ans_id', 'unknown')}"
+            f"Loading {len(mc_payloads)} payloads to Arc XP for story {workflow_data.identified_item.ans_id}"
         )
         load_data = LoadWorkflowData(
             mc_payloads=mc_payloads,
             org=workflow_data.org,
             env=workflow_data.env,
             website=workflow_data.website,
-            story_arc_id=workflow_data.identified_item.get("ans_id", "unknown"),
+            story_arc_id=workflow_data.identified_item.ans_id,
         )
         load_result = await workflow.execute_activity(
             load_to_arcxp,
             load_data,
             start_to_close_timeout=timedelta(minutes=5),
         )
-        # workflow.logger.info(
-        #     f"Load to Arc XP completed: {load_result.get('total_payloads_loaded', 0)}/{load_result.get('total_payloads', 0)} payloads loaded"
-        # )
-        #
         # Update inventory with submitted_to_migration_center status
         workflow.logger.info(
-            f"Inventorying loaded item {workflow_data.identified_item.get('ans_id', 'unknown')}"
+            f"Inventorying loaded item {workflow_data.identified_item.ans_id}"
         )
         loaded_inventory = InventoryInput(
             identified_content=workflow_data.identified_item,
@@ -228,13 +221,13 @@ class AdapterTransformWorkflow:
         )
         await workflow.execute_activity(
             add_update_inventory,
-            loaded_inventory.__dict__,
+            loaded_inventory,
             start_to_close_timeout=timedelta(seconds=30),
         )
 
         return {
             "status": "transformed_and_submitted_to_migration_center",
-            "ans_id": workflow_data.identified_item.get("ans_id"),
+            "ans_id": workflow_data.identified_item.ans_id,
             "mc_payloads": mc_payloads,
             "load_result": load_result,
         }
