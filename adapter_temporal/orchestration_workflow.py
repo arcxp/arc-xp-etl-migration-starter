@@ -7,13 +7,13 @@ from typing import Any, List
 from decouple import config
 
 from temporalio import workflow
-from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
     from activities import (add_update_inventory, call_extract_api,
-                            identify_extract_item, transform_content_item,
-                            transform_image_item)
-    from adapter_temporal.workflow_dataclasses import ImageData, TransformWorkflowData
+                            identify_extract_item, load_to_arcxp,
+                            transform_content_item, transform_image_item)
+    from adapter_temporal.workflow_dataclasses import (ImageData, LoadWorkflowData,
+                                                       TransformWorkflowData)
 
 ENV=config("ENV", "undefined")
 
@@ -165,7 +165,7 @@ class AdapterTransformWorkflow:
             f"Images to convert: {len(transformed_story.image_sources) if transformed_story.image_sources else 0}"
         )
 
-        # Transform images if there are any to convert
+        # Transform images async if there are any to convert
         if transformed_story.image_sources:
             workflow.logger.info(
                 f"Converting {len(transformed_story.image_sources)} images asynchronously"
@@ -196,11 +196,45 @@ class AdapterTransformWorkflow:
                 f"Successfully converted {len(image_payloads)} images"
             )
 
-        # TODO: Add load to Arc XP activity, Use the Bulk Migration Center API [https://dev.arcxp.com/migration-center/developer-docs/sending-multiple-ans-objects-to-arc-xp-services-using-migration-center/].  Arrange first image ANSes then Story ANS, limit of 50
-        # - Load content to Arc XP
+        # Load content to Arc XP using Bulk Migration Center API
+        # Images are first in mc_payloads, then story
+        workflow.logger.info(
+            f"Loading {len(mc_payloads)} payloads to Arc XP for story {workflow_data.identified_item.get('ans_id', 'unknown')}"
+        )
+        load_data = LoadWorkflowData(
+            mc_payloads=mc_payloads,
+            org=workflow_data.org,
+            env=workflow_data.env,
+            website=workflow_data.website,
+            story_arc_id=workflow_data.identified_item.get("ans_id", "unknown"),
+        )
+        load_result = await workflow.execute_activity(
+            load_to_arcxp,
+            load_data,
+            start_to_close_timeout=timedelta(minutes=5),
+        )
+        # workflow.logger.info(
+        #     f"Load to Arc XP completed: {load_result.get('total_payloads_loaded', 0)}/{load_result.get('total_payloads', 0)} payloads loaded"
+        # )
+        #
+        # Update inventory with submitted_to_migration_center status
+        workflow.logger.info(
+            f"Inventorying loaded item {workflow_data.identified_item.get('ans_id', 'unknown')}"
+        )
+        loaded_inventory = InventoryInput(
+            identified_content=workflow_data.identified_item,
+            env=workflow_data.env,
+            message="transformed_and_submitted_to_migration_center",
+        )
+        await workflow.execute_activity(
+            add_update_inventory,
+            loaded_inventory.__dict__,
+            start_to_close_timeout=timedelta(seconds=30),
+        )
 
         return {
-            "status": "transformed",
+            "status": "transformed_and_submitted_to_migration_center",
             "ans_id": workflow_data.identified_item.get("ans_id"),
             "mc_payloads": mc_payloads,
+            "load_result": load_result,
         }

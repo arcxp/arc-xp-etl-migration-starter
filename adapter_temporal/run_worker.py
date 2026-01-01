@@ -5,7 +5,8 @@ from temporalio.worker import Worker
 
 from activities import (TASK_QUEUE_NAME, add_update_inventory,
                         call_extract_api, identify_extract_item,
-                        transform_content_item, transform_image_item)
+                        load_to_arcxp, transform_content_item,
+                        transform_image_item)
 from orchestration_workflow import (AdapterTransformWorkflow,
                                     TemporalAdapterWorkflow)
 
@@ -22,6 +23,7 @@ async def main():
             add_update_inventory,
             transform_content_item,
             transform_image_item,
+            load_to_arcxp,
         ],
     )
     await worker.run()

@@ -1,9 +1,7 @@
 import asyncio
 import json
 import logging
-import os
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, List, Optional
 from decouple import config
@@ -33,6 +31,7 @@ CONVERTER_CLASSES = {
 
 from adapter_temporal.workflow_dataclasses import (
     ImageData,
+    LoadWorkflowData,
     TransformedPayloads,
     TransformWorkflowData,
 )
@@ -262,5 +261,109 @@ async def transform_content_item(workflow_data: TransformWorkflowData) -> Option
             exc_info=True
         )
         return None  # Return None to indicate failure without triggering retries
+
+
+@activity.defn
+async def load_to_arcxp(load_data: LoadWorkflowData) -> dict:
+    """Load transformed content to Arc XP using Bulk Migration Center API."""
+    activity.logger.info(
+        f"Loading {len(load_data.mc_payloads)} payloads to Arc XP for story {load_data.story_arc_id}"
+    )
+    
+    # Get bearer token from config
+    bearer_token = config("BEARER_TOKEN", default="")
+    if not bearer_token:
+        raise ValueError("BEARER_TOKEN environment variable is required")
+    
+    arc_auth_header = {"Authorization": f"Bearer {bearer_token}"}
+    
+    # Format org for API (add sandbox prefix if needed)
+    api_org = f"sandbox.{load_data.org}" if load_data.env == "sandbox" else load_data.org
+    
+    # Split payloads into chunks of 50 or less (Bulk API limit)
+    MAX_PAYLOADS_PER_REQUEST = 50
+    payload_chunks = [
+        load_data.mc_payloads[i:i + MAX_PAYLOADS_PER_REQUEST]
+        for i in range(0, len(load_data.mc_payloads), MAX_PAYLOADS_PER_REQUEST)
+    ]
+    
+    results = []
+    async with aiohttp.ClientSession() as session:
+        for chunk_idx, chunk in enumerate(payload_chunks, 1):
+            activity.logger.info(
+                f"Submitting chunk {chunk_idx}/{len(payload_chunks)} with {len(chunk)} payloads"
+            )
+            
+            # Build bulk payload according to API spec
+            bulk_payload = {
+                "defaultPriority": "historical",
+                "defaultWebsite": load_data.website,
+                "defaultGroupId": f"story_{load_data.story_arc_id}",
+                "content": chunk
+            }
+            
+            mc_url = f"https://api.{api_org}.arcpublishing.com/migrations/v3/content/ans/bulk"
+            
+            try:
+                async with session.post(
+                    mc_url,
+                    json=bulk_payload,
+                    headers=arc_auth_header,
+                    timeout=aiohttp.ClientTimeout(total=120)
+                ) as response:
+                    if response.ok:
+                        data = await response.json()
+                        activity.logger.info(
+                            f"Successfully loaded chunk {chunk_idx}: {response.status}"
+                        )
+                        results.append({
+                            "chunk": chunk_idx,
+                            "status": "success",
+                            "payload_count": len(chunk),
+                            "response": data
+                        })
+                    else:
+                        error_text = await response.text()
+                        activity.logger.error(
+                            f"Failed to load chunk {chunk_idx}: {response.status} - {error_text}"
+                        )
+                        results.append({
+                            "chunk": chunk_idx,
+                            "status": "error",
+                            "payload_count": len(chunk),
+                            "status_code": response.status,
+                            "error": error_text
+                        })
+            except Exception as e:
+                activity.logger.error(
+                    f"Exception loading chunk {chunk_idx}: {e}",
+                    exc_info=True
+                )
+                results.append({
+                    "chunk": chunk_idx,
+                    "status": "exception",
+                    "payload_count": len(chunk),
+                    "error": str(e)
+                })
+    
+    # Count successes and failures
+    successful_chunks = sum(1 for r in results if r["status"] == "success")
+    total_payloads_loaded = sum(
+        r["payload_count"] for r in results if r["status"] == "success"
+    )
+    
+    activity.logger.info(
+        f"Load complete: {successful_chunks}/{len(payload_chunks)} chunks successful, "
+        f"{total_payloads_loaded}/{len(load_data.mc_payloads)} payloads loaded"
+    )
+    
+    return {
+        "status": "submitted_to_migration_center",
+        "total_payloads": len(load_data.mc_payloads),
+        "total_chunks": len(payload_chunks),
+        "successful_chunks": successful_chunks,
+        "total_payloads_loaded": total_payloads_loaded,
+        "results": results
+    }
 
 

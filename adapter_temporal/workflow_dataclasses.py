@@ -22,3 +22,12 @@ class ImageData:
     env: str
     url: str
 
+
+@dataclass
+class LoadWorkflowData:
+    mc_payloads: List[dict]
+    org: str
+    env: str
+    website: str
+    story_arc_id: str
+

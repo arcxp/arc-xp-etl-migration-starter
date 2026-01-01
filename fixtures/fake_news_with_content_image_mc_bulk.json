@@ -1,0 +1,112 @@
+[
+    {
+      "ANS": {
+        "_id": "RA5KGNOG6GV5IWN2KWX7MEV4ZU",
+        "additional_properties": {
+          "originalName": "pexels-photo-193255.jpeg",
+          "originalUrl": "https://images.pexels.com/photos/193255/pexels-photo-193255.jpeg",
+          "published": true
+        },
+        "owner": {
+          "id": "sandbox.cetest"
+        },
+        "source": {
+          "source_id": "https://images.pexels.com/photos/193255/pexels-photo-193255.jpeg",
+          "system": "fake-news"
+        },
+        "type": "image",
+        "version": "0.10.11"
+      },
+      "arcAdditionalProperties": {}
+    },
+    {
+      "ANS": {
+        "_id": "URIPFYZ74ZKOHPFX4B4Y7ESISA",
+        "canonical_website": "cetest",
+        "content_elements": [
+          {
+            "content": "Eight third way upon job. Hard want all guy hear among need.Old fall top skin husband quickly theory. Assume marriage building next feel.",
+            "type": "text"
+          },
+          {
+            "content": "Son wonder build trade college me. Water yard teacher. Fire economy each during.Perform successful on same prepare this capital. Popular very discussion condition recently. Sea behind them another.",
+            "type": "text"
+          },
+          {
+            "content": "Often drive continue but different pressure carry sign. Theory article whole consider become. Easy buy guy whose piece.",
+            "type": "text"
+          },
+          {
+            "content": "Indicate different card environment seat might box. Answer word stop Democrat collection.Cut increase accept church raise student age. Though seat economic pull.",
+            "type": "text"
+          }
+        ],
+        "credits": {
+          "by": [
+            {
+              "name": "Brittany Miller",
+              "org": "Getty",
+              "type": "author"
+            }
+          ]
+        },
+        "display_date": "2010-08-20T00:17:35.756Z",
+        "headlines": {
+          "basic": "Operative 4thgeneration policy"
+        },
+        "owner": {
+          "id": "sandbox.cetest"
+        },
+        "promo_items": {
+          "basic": {
+            "_id": "RA5KGNOG6GV5IWN2KWX7MEV4ZU",
+            "additional_properties": {
+              "original_url": "https://images.pexels.com/photos/193255/pexels-photo-193255.jpeg"
+            },
+            "referent": {
+              "id": "RA5KGNOG6GV5IWN2KWX7MEV4ZU",
+              "type": "image"
+            },
+            "type": "reference"
+          }
+        },
+        "publish_date": "2010-08-20T00:17:35.756Z",
+        "source": {
+          "source_id": "b1d1aa0c-61fb-4e0a-bcb3-a1a313b21a5e",
+          "system": "fake-news"
+        },
+        "type": "story",
+        "version": "0.10.11"
+      },
+      "arcAdditionalProperties": {
+        "story": {
+          "publish": true
+        }
+      },
+      "circulations": [
+        {
+          "document_id": "URIPFYZ74ZKOHPFX4B4Y7ESISA",
+          "website_id": "cetest",
+          "website_primary_section": {
+            "referent": {
+              "id": "/politics",
+              "type": "section",
+              "website": "cetest"
+            },
+            "type": "reference"
+          },
+          "website_sections": [
+            {
+              "referent": {
+                "id": "/politics",
+                "type": "section",
+                "website": "cetest"
+              },
+              "type": "reference"
+            }
+          ],
+          "website_url": "/categoryfaq.htm"
+        }
+      ]
+    }
+  ]
