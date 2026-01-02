@@ -22,10 +22,12 @@ When you start the local Temporal Service using the Temporal CLI (e.g., with a c
 This setup provides a convenient way to develop and test Temporal applications locally without needing to configure a full production-ready Temporal Cluster. Most Temporal SDKs will default to connecting to `localhost:7233` if no other connection address is specified.
 
 2. Populate an `.env` file at the root of the `example-etl-adapter` repository with appropriate values for
-- an Arc XP bearer Token
-- the Arc XP environment where your objects are to be saved: sandbox or production
-- the Arc XP organization id
-- the Arc XP website id where the objects are to be saved
+- an Arc XP bearer Token (`BEARER_TOKEN`)
+- the Arc XP environment where your objects are to be saved: sandbox or production (`ENV`)
+- the Arc XP organization id (`ORG`)
+- the Arc XP website id where the objects are to be saved (`WEBSITE`)
+- (Optional) Temporal server URL (`TEMPORAL_SERVER_URL`, defaults to `localhost:7233`)
+- (Optional) Extract API endpoint URL (`EXTRACT_API_URL`, defaults to `http://127.0.0.1:8000/`)
 
 4. In another terminal, run the project venv and start the fake-news API, (see `/adapter/ReadMe.md`). You can view the feed in your browser at `http://127.0.0.1:8000`
 

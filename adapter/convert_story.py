@@ -44,7 +44,7 @@ class StoryConverter:
             "canonical_website": self.website,
             "source": {
                 "source_id": self.source_data.get("extra_properties").get("identifier"),
-                "system": "fake-news",
+                "system": "fake-news",  # TODO: Replace "fake-news" with your CMS name
             },
             "owner": {
                 "id": f"sandbox.{self.org}" if self.env == "sandbox" else self.org
@@ -90,7 +90,13 @@ class StoryConverter:
         }
 
     def set_headline(self, text: str = ""):
+        """
+        CUSTOMIZE: Update field name to match your CMS.
+        
+        Maps your CMS headline field to ANS headlines.basic
+        """
         # set the headline from source data. method allows for an override though converter won't use it.
+        # TODO: Update "headline" to match your CMS field name
         self.ans["headlines"]["basic"] = (
             text if text else self.source_data.get("headline", "")
         )
@@ -155,11 +161,18 @@ class StoryConverter:
             self.ans["taxonomy"]["tags"] = tags
 
     def set_section(self, primary=True, text=""):
+        """
+        CUSTOMIZE: Update field name and add section mapping if needed.
+        
+        Maps your CMS section field to Arc XP section references.
+        You may want to add a mapping dictionary if section names differ or you are restructuring your section hierarchy.
+        """
         # set the Arc XP section based on fake-news source data for section.
         # we expect fake-news source data's section name to be the arc xp section name
         # however, we allow a way to pass an override section name and use that if it exists
-        # not shown here: we might decide to create a mapping of old source data section names to new arc xp section names
-        # and reference that mapping to select the arc xp section name
+        # TODO: Update "section" to match your CMS field name
+        # TODO: Add section name mapping if your CMS sections differ from Arc XP sections
+        # TODO: Create external file mapping old source data section names to new arc xp section names, reference that mapping in the logic for selecting arc xp section
         if text:
             name = text.lower()
         else:
@@ -180,12 +193,25 @@ class StoryConverter:
             self.circulation["website_url"] = urlparse(url).path
 
     def set_content_elements(self, story_data=None):
+        """
+        CUSTOMIZE: Everyone needs to customize this method.
+        
+        This method processes the CMS content into ANS content_elements, the "body" of your Arc XP story.
+        Most organizations will need to either:
+        1. Override this method in a subclass, or
+        2. Modify the logic here to match your content structure
+        
+        Content formats vary significantly between CMSs, so this is the
+        most commonly customized method in the converter.
+        """
         data = (
             story_data if story_data else self.source_data.get("many_lines_of_content")
         )
 
         # fake-news data mostly isn't html, but using html2ans will work to convert the straight text items, wrapping them
         # with the correct json to describe a line of content in an Arc XP story.
+        # TODO: Update "many_lines_of_content" to match your CMS content field name
+        # TODO: Adjust processing logic to handle your content format (HTML, markdown, structured blocks, etc.)
         if data:
             # we should pre modify the source data if necessary, for example, to remove \n characters, which we know are there from reviewing data samples
             cleaned = list(map(lambda s: s.replace("\n", ""), data))
@@ -231,6 +257,18 @@ class StoryConverter:
         return reference
 
     def build_ans(self):
+        """
+        Builds the complete ANS object by calling all setter methods.
+        
+        CUSTOMIZE: Override this method in a subclass to add custom ANS fields.
+        Call super().build_ans() first, then add your custom field setters.
+        
+        Example:
+            def build_ans(self):
+                super().build_ans()  # Set standard fields
+                self.set_custom_field()  # Add your custom fields
+                return self.ans
+        """
         self.set_headline()
         self.set_subheadline()
         self.set_description()
@@ -247,7 +285,19 @@ class StoryConverter:
 
 
 class StoryConverterHTMLBody(StoryConverter):
+    """
+    Example of subclassing StoryConverter to handle different content formats.
+    
+    This demonstrates how to override set_content_elements() for HTML content.
+    Most organizations will need to create similar subclasses for their content types.
+    """
     def set_content_elements(self, story_data=None):
+        """
+        CUSTOMIZE: Example of overriding set_content_elements() for HTML content.
+        
+        This is a common pattern - subclass StoryConverter and override
+        set_content_elements() to handle your specific content format.
+        """
         # fake-news content that is actual HTML uses HTML2ANS library,
         # but the instantiation is different from the more prevalent fake-news content
         data = (

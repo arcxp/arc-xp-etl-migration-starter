@@ -22,11 +22,17 @@ from adapter.convert_story import (StoryConverter, StoryConverterHTMLBody,
 TASK_QUEUE_NAME = "temporal-adapter-task-queue"
 
 # Mapping of converter names to their classes
+# CUSTOMIZE: Add your custom converter classes here after creating them
+# 1. Import your custom converter class at the top of this file
+# 2. Add it to this dictionary with the same name used in ConverterNames enum
+# 3. Ensure the name matches what's returned by identify_content_type()
 CONVERTER_CLASSES = {
     "StoryConverter": StoryConverter,
     "StoryConverterHTMLBody": StoryConverterHTMLBody,
     "StoryConverterRecipeBody": StoryConverterRecipeBody,
     "ImageConverter": ImageConverter,
+    # TODO: Add your custom converters here, e.g.:
+    # "StoryConverterCustomFormat": StoryConverterCustomFormat,
 }
 
 from adapter_temporal.workflow_dataclasses import (
@@ -38,15 +44,36 @@ from adapter_temporal.workflow_dataclasses import (
     TransformWorkflowData,
 )
 
+# Configuration from environment variables
+TEMPORAL_SERVER_URL = config("TEMPORAL_SERVER_URL", "localhost:7233")
+EXTRACT_API_URL = config("EXTRACT_API_URL", "http://127.0.0.1:8000/")
+
+# Shared Temporal client for reuse across activities
+_shared_client: Optional[Client] = None
+_client_lock = asyncio.Lock()
+
+
+async def get_temporal_client() -> Client:
+    """
+    Get or create a shared Temporal client instance.
+    Uses lazy initialization with locking to ensure thread safety.
+    """
+    global _shared_client
+    if _shared_client is None:
+        async with _client_lock:
+            # Double-check pattern in case another coroutine created it
+            if _shared_client is None:
+                _shared_client = await Client.connect(TEMPORAL_SERVER_URL)
+    return _shared_client
+
 
 @activity.defn
 async def call_extract_api() -> List:
-    # Make API call to fake-news CMS source (replicates adapter/extract.py behavior)
-    api_endpoint = "http://127.0.0.1:8000/"
-    activity.logger.info(f"Calling fake-news API: {api_endpoint}")
+    # Make API call to CMS source (replicates adapter/extract.py behavior)
+    activity.logger.info(f"Calling extract API: {EXTRACT_API_URL}")
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.get(api_endpoint) as response:
+            async with session.get(EXTRACT_API_URL) as response:
                 if response.ok:
                     return_data = await response.json()
                     return return_data
@@ -56,7 +83,7 @@ async def call_extract_api() -> List:
                     )
                     return []
     except Exception as e:
-        activity.logger.error(f"Error calling fake-news API: {e}")
+        activity.logger.error(f"Error calling extract API: {e}")
         raise  # Re-raise the exception to allow Temporal to handle retries
 
 
@@ -89,11 +116,12 @@ async def identify_extract_item(
             f"Successfully identified item: ans_id={identified_item.ans_id}, type={identified_item.arc_xp_type}, converter={identified_item.converter_name}"
         )
 
-        # Start the transformation sub workflow with fake-news identified_item
+        # Start the transformation sub workflow with identified_item
         activity.logger.info(
             f"Starting AdapterTransformWorkflow for ans_id: {identified_item.ans_id}"
         )
-        client = await Client.connect("localhost:7233")
+        # Use shared Temporal client
+        client = await get_temporal_client()
         # Temporal start_workflow accepts one positional workflow argument
         # Pass workflow data as a dataclass instance
         workflow_data = TransformWorkflowData(

@@ -1,4 +1,5 @@
 import asyncio
+from decouple import config
 
 from temporalio.client import Client
 from temporalio.worker import Worker
@@ -10,9 +11,12 @@ from activities import (TASK_QUEUE_NAME, add_update_inventory,
 from orchestration_workflow import (AdapterTransformWorkflow,
                                     TemporalAdapterWorkflow)
 
+# Configuration from environment variables
+TEMPORAL_SERVER_URL = config("TEMPORAL_SERVER_URL", "localhost:7233")
+
 
 async def main():
-    client = await Client.connect("localhost:7233")
+    client = await Client.connect(TEMPORAL_SERVER_URL)
     worker = Worker(
         client,
         task_queue=TASK_QUEUE_NAME,

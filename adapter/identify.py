@@ -58,6 +58,18 @@ class MissingArcIdException(Exception):
 
 
 def identify_content_type(content_item: ContentItem, org: str):
+    """
+    CUSTOMIZE: Update this function to identify your content types.
+    
+    This function determines:
+    1. What Arc XP content type this item is (story, image, video, etc.)
+    2. Which converter class to use for transformation
+    
+    Key customization points:
+    - Update field names that identify stories (line 68)
+    - Update image detection logic (line 78)
+    - Add detection for your custom content types (line 84+)
+    """
     # determine the arc xp content type. this determines the converter to use in transformation process.
     # in order to identify content you need to understand the source json.
     # what elements in the source positively identify this item as an arc xp content type?
@@ -65,6 +77,7 @@ def identify_content_type(content_item: ContentItem, org: str):
     image_extensions = (".jpg", ".jpeg", ".png", ".gif")
 
     # story identification
+    # TODO: Update field names to match your CMS structure (e.g., "headline" → "title")
     if content.get("headline") and content.get("url"):
         content_item.arc_xp_type = ContentTypeArcXP.STORY.value
         # html content will use a different converter
