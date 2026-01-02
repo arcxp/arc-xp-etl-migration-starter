@@ -1,7 +1,16 @@
 import datetime
+import json
 import pprint
+from pathlib import Path
 
 import arrow
+from decouple import config
+
+try:
+    from adapter.utils import generate_ans_id
+except ImportError:
+    # Fallback for when running as a script directly
+    from utils import generate_ans_id
 
 VERSION = "0.10.11"
 
@@ -30,7 +39,7 @@ class ImageConverter:
             "additional_properties": {
                 "originalUrl": self.source_data["url"],
                 "originalName": "",
-                "published": True
+                "published": True,
             },
         }
         return ans
@@ -107,7 +116,7 @@ class ImageConverter:
 if __name__ == "__main__":
     """
     Test examples for image conversion to Arc XP ANS format.
-    
+
     Uncomment the examples you want to run. Each example demonstrates different
     aspects of image conversion:
     - Basic image conversion
@@ -116,11 +125,8 @@ if __name__ == "__main__":
     - Different image sources
     - Different environments
     """
-    import json
-    from pathlib import Path
-
-    org = "cetest"
-    env = "sandbox"
+    org = config("ORG", "cetest")
+    env = config("ENV", "sandbox")
     current_dir = Path(__file__).parent
     fixtures_dir = current_dir.parent / "fixtures"
 
@@ -128,16 +134,10 @@ if __name__ == "__main__":
     # EXAMPLE 1: Convert a basic image
     # ============================================================================
     print("\n=== Example 1: Convert a basic image ===")
-    # Import generate_ans_id (matches pattern used in other adapter files)
-    try:
-        from adapter.utils import generate_ans_id
-    except ImportError:
-        from utils import generate_ans_id
-    
     image_url = "https://images.pexels.com/photos/177809/pexels-photo-177809.jpeg"
     # Generate ANS ID (in practice, this would come from identify.py)
     ans_id = generate_ans_id(image_url.lower(), org)
-    
+
     source_data = {"url": image_url}
     converted = ImageConverter(
         org=org,
@@ -158,11 +158,11 @@ if __name__ == "__main__":
     # fixture_path = fixtures_dir / "fake_news_image_identified.json"
     # with open(fixture_path, "r") as f:
     #     fixture_data = json.load(f)
-    # 
+    #
     # # Generate ANS ID from URL
     # image_url = fixture_data["content"]["url"]
     # ans_id = generate_ans_id(image_url.lower(), org)
-    # 
+    #
     # converted = ImageConverter(
     #     org=org,
     #     env=env,
@@ -180,7 +180,7 @@ if __name__ == "__main__":
     # print("\n=== Example 3: Convert image with optional fields ===")
     # image_url = "https://images.pexels.com/photos/177809/pexels-photo-177809.jpeg"
     # ans_id = generate_ans_id(image_url.lower(), org)
-    # 
+    #
     # source_data = {"url": image_url}
     # converted = ImageConverter(
     #     org=org,
@@ -188,13 +188,13 @@ if __name__ == "__main__":
     #     ans_id=ans_id,
     #     source_data=source_data,
     # )
-    # 
+    #
     # # Set optional fields before building
     # converted.set_caption("A beautiful landscape photo")
     # converted.set_alt_text("Mountain landscape at sunset")
     # converted.set_subtitle("Featured Image")
     # converted.set_publish_date("2024-01-15")
-    # 
+    #
     # converted.build_ans()
     # print("Image with optional fields:")
     # print(f"  Caption: {converted.ans.get('caption', 'N/A')}")
@@ -208,7 +208,7 @@ if __name__ == "__main__":
     # print("\n=== Example 4: Create Migration Center payload for image ===")
     # image_url = "https://images.pexels.com/photos/177809/pexels-photo-177809.jpeg"
     # ans_id = generate_ans_id(image_url.lower(), org)
-    # 
+    #
     # source_data = {"url": image_url}
     # converted = ImageConverter(
     #     org=org,
@@ -217,13 +217,13 @@ if __name__ == "__main__":
     #     source_data=source_data,
     # )
     # converted.build_ans()
-    # 
+    #
     # # Migration Center payload structure for images
     # mc_payload = {
     #     "ANS": converted.ans,
     #     "arcAdditionalProperties": {}  # Images use empty dict
     # }
-    # 
+    #
     # print("Migration Center Payload:")
     # print(f"  ANS._id: {mc_payload['ANS']['_id']}")
     # print(f"  ANS.type: {mc_payload['ANS']['type']}")
@@ -239,7 +239,7 @@ if __name__ == "__main__":
     #     "https://images.pexels.com/photos/416160/pexels-photo-416160.jpeg",
     #     "https://images.pexels.com/photos/96428/pexels-photo-96428.jpeg",
     # ]
-    # 
+    #
     # converted_images = []
     # for url in image_urls:
     #     ans_id = generate_ans_id(url.lower(), org)
@@ -256,7 +256,7 @@ if __name__ == "__main__":
     #         "arcAdditionalProperties": {}
     #     })
     #     print(f"Converted: {url} -> {ans_id}")
-    # 
+    #
     # print(f"\nTotal images converted: {len(converted_images)}")
 
     # ============================================================================
@@ -265,7 +265,7 @@ if __name__ == "__main__":
     # print("\n=== Example 6: Test image with distributor ===")
     # image_url = "https://images.pexels.com/photos/177809/pexels-photo-177809.jpeg"
     # ans_id = generate_ans_id(image_url.lower(), org)
-    # 
+    #
     # source_data = {"url": image_url}
     # converted = ImageConverter(
     #     org=org,
@@ -273,11 +273,11 @@ if __name__ == "__main__":
     #     ans_id=ans_id,
     #     source_data=source_data,
     # )
-    # 
+    #
     # # Set distributor (for wire content restrictions)
     # converted.set_distributor("TWP")
     # converted.build_ans()
-    # 
+    #
     # if "distributor" in converted.ans:
     #     print(f"Distributor: {converted.ans['distributor']}")
     # else:
@@ -289,7 +289,7 @@ if __name__ == "__main__":
     # print("\n=== Example 7: Test unpublished image ===")
     # image_url = "https://images.pexels.com/photos/177809/pexels-photo-177809.jpeg"
     # ans_id = generate_ans_id(image_url.lower(), org)
-    # 
+    #
     # source_data = {"url": image_url}
     # converted = ImageConverter(
     #     org=org,
@@ -297,11 +297,11 @@ if __name__ == "__main__":
     #     ans_id=ans_id,
     #     source_data=source_data,
     # )
-    # 
+    #
     # # Set as unpublished
     # converted.set_unpublished(do=True)
     # converted.build_ans()
-    # 
+    #
     # print(f"Published: {converted.ans['additional_properties']['published']}")
 
     # ============================================================================
@@ -310,7 +310,7 @@ if __name__ == "__main__":
     # print("\n=== Example 8: Test image with expiration date ===")
     # image_url = "https://images.pexels.com/photos/177809/pexels-photo-177809.jpeg"
     # ans_id = generate_ans_id(image_url.lower(), org)
-    # 
+    #
     # source_data = {"url": image_url}
     # converted = ImageConverter(
     #     org=org,
@@ -318,11 +318,11 @@ if __name__ == "__main__":
     #     ans_id=ans_id,
     #     source_data=source_data,
     # )
-    # 
+    #
     # # Set expiration date (for wire content with usage restrictions)
     # converted.set_expiration_date("2025-12-31")
     # converted.build_ans()
-    # 
+    #
     # if "expiration_date" in converted.ans["additional_properties"]:
     #     print(f"Expiration Date: {converted.ans['additional_properties']['expiration_date']}")
     # else:
@@ -334,7 +334,7 @@ if __name__ == "__main__":
     # print("\n=== Example 9: Inspect full ANS structure ===")
     # image_url = "https://images.pexels.com/photos/177809/pexels-photo-177809.jpeg"
     # ans_id = generate_ans_id(image_url.lower(), org)
-    # 
+    #
     # source_data = {"url": image_url}
     # converted = ImageConverter(
     #     org=org,
@@ -343,7 +343,7 @@ if __name__ == "__main__":
     #     source_data=source_data,
     # )
     # converted.build_ans()
-    # 
+    #
     # print("Full ANS structure:")
     # pprint.pprint(converted.ans)
 
@@ -351,18 +351,21 @@ if __name__ == "__main__":
     # EXAMPLE 10: Production environment
     # ============================================================================
     # print("\n=== Example 10: Production environment ===")
+    # # Override env for production (or use ENV=production in .env)
+    # prod_env = config("ENV", "production")
+    # prod_org = config("ORG", "cetest")
+    #
     # image_url = "https://images.pexels.com/photos/177809/pexels-photo-177809.jpeg"
-    # ans_id = generate_ans_id(image_url.lower(), org)
-    # 
+    # ans_id = generate_ans_id(image_url.lower(), prod_org)
+    #
     # source_data = {"url": image_url}
-    # prod_env = "production"
-    # 
+    #
     # converted = ImageConverter(
-    #     org=org,
+    #     org=prod_org,
     #     env=prod_env,
     #     ans_id=ans_id,
     #     source_data=source_data,
     # )
     # converted.build_ans()
-    # 
+    #
     # print(f"Owner ID: {converted.ans['owner']['id']}")  # Should be org, not sandbox.org

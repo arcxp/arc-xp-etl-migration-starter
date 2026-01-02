@@ -1,17 +1,15 @@
 """Pytest fixtures for activity tests."""
+
 import json
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from adapter_temporal.workflow_dataclasses import (
-    IdentifiedItem,
-    ImageData,
-    InventoryInput,
-    LoadWorkflowData,
-    TransformWorkflowData,
-)
+from adapter_temporal.workflow_dataclasses import (IdentifiedItem, ImageData,
+                                                   InventoryInput,
+                                                   LoadWorkflowData,
+                                                   TransformWorkflowData)
 
 
 @pytest.fixture
@@ -103,7 +101,10 @@ def sample_load_workflow_data():
     return LoadWorkflowData(
         mc_payloads=[
             {"ANS": {"_id": "IMAGE123"}, "arcAdditionalProperties": {}},
-            {"ANS": {"_id": "STORY123"}, "arcAdditionalProperties": {"story": {"publish": True}}},
+            {
+                "ANS": {"_id": "STORY123"},
+                "arcAdditionalProperties": {"story": {"publish": True}},
+            },
         ],
         org="testorg",
         env="sandbox",
@@ -132,4 +133,3 @@ def mock_temporal_client():
     client.start_workflow = AsyncMock(return_value=workflow_handle)
     client.connect = AsyncMock(return_value=client)
     return client
-

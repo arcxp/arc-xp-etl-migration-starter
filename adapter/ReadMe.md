@@ -101,13 +101,33 @@ Images in fake-news are **mapped during story transformation**, not as separate 
    - The story references these images using their ANS IDs
 
 
+## Environment Variables
+
+The standalone adapter uses environment variables for configuration. Create a `.env` file in the repository root with the following variables:
+
+- **`ORG`** - Your Arc XP organization ID (default: `"cetest"`)
+- **`ENV`** - Arc XP environment: `"sandbox"` or `"production"` (default: `"sandbox"`)
+- **`WEBSITE`** - Your Arc XP website ID (default: `"cetest"`)
+- **`BEARER_TOKEN`** - Arc XP API bearer token (required for loading content)
+
+All `__main__` sections in the adapter files use these environment variables. You can override defaults by setting them in your `.env` file.
+
+Example `.env`:
+```
+ORG=your-org-id
+ENV=sandbox
+WEBSITE=your-website-id
+BEARER_TOKEN=your-bearer-token
+```
+
 ## Next Steps
 
 After completing your mapping:
-1. Update `adapter/extract.py` to connect to your CMS
-2. Modify `adapter/identify.py` to recognize your content types
-3. Customize converters in `adapter/convert_story.py` and `adapter/convert_image.py`
-4. Test each transformation step individually using the standalone adapter
+1. Set up your `.env` file with the required environment variables
+2. Update `adapter/extract.py` to connect to your CMS
+3. Modify `adapter/identify.py` to recognize your content types
+4. Customize converters in `adapter/convert_story.py` and `adapter/convert_image.py`
+5. Test each transformation step individually using the standalone adapter
 
 See `CUSTOMIZATION_GUIDE.md` for detailed customization instructions.
 

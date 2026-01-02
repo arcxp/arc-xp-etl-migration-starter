@@ -45,4 +45,3 @@ class InventoryInput:
     identified_content: IdentifiedItem
     env: str
     message: str
-

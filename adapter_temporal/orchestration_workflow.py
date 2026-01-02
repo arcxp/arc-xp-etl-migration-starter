@@ -4,19 +4,24 @@ import logging
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, List
-from decouple import config
 
+from decouple import config
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from adapter_temporal.activities import (add_update_inventory, call_extract_api,
-                            identify_extract_item, load_to_arcxp,
-                            transform_content_item, transform_image_item)
-    from adapter_temporal.workflow_dataclasses import (IdentifiedItem, ImageData,
-                                                       InventoryInput, LoadWorkflowData,
+    from adapter_temporal.activities import (add_update_inventory,
+                                             call_extract_api,
+                                             identify_extract_item,
+                                             load_to_arcxp,
+                                             transform_content_item,
+                                             transform_image_item)
+    from adapter_temporal.workflow_dataclasses import (IdentifiedItem,
+                                                       ImageData,
+                                                       InventoryInput,
+                                                       LoadWorkflowData,
                                                        TransformWorkflowData)
 
-ENV=config("ENV", "undefined")
+ENV = config("ENV", "undefined")
 
 
 @workflow.defn
@@ -42,7 +47,7 @@ class TemporalAdapterWorkflow:
                 item,  # Data passed here
                 schedule_to_close_timeout=timedelta(minutes=5),
             )
-            
+
             # Check if identification failed (returned None)
             if identified_content is None:
                 workflow.logger.error(
@@ -54,7 +59,7 @@ class TemporalAdapterWorkflow:
                     f"Source content that failed identification: {json.dumps(item, indent=2)}"
                 )
                 continue  # Skip to next item without processing further
-            
+
             identified_items.append(identified_content)
 
             # Convert dict to IdentifiedItem dataclass
@@ -106,7 +111,7 @@ class AdapterTransformWorkflow:
             workflow_data,
             start_to_close_timeout=timedelta(minutes=10),
         )
-        
+
         # Check if story conversion failed (returned None)
         if transformed_story is None:
             workflow.logger.error(
@@ -139,7 +144,7 @@ class AdapterTransformWorkflow:
                 "ans_id": workflow_data.identified_item.ans_id,
                 "mc_payloads": [],
             }
-        
+
         mc_payloads.append(transformed_story.mc_payload)
 
         # Call inventory activity with message of "transformed"
@@ -182,16 +187,14 @@ class AdapterTransformWorkflow:
                         start_to_close_timeout=timedelta(minutes=5),
                     )
                 )
-            
+
             # Wait for all image transformations to complete
             image_payloads = await asyncio.gather(*image_tasks)
-            
+
             # Add image payloads to mc_payloads array (images first, then story)
             mc_payloads = image_payloads + mc_payloads
-            
-            workflow.logger.info(
-                f"Successfully converted {len(image_payloads)} images"
-            )
+
+            workflow.logger.info(f"Successfully converted {len(image_payloads)} images")
 
         # Load content to Arc XP using Bulk Migration Center API
         # Images are first in mc_payloads, then story

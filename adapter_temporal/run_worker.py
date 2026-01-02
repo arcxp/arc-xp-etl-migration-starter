@@ -1,15 +1,13 @@
 import asyncio
-from decouple import config
-
-from temporalio.client import Client
-from temporalio.worker import Worker
 
 from activities import (TASK_QUEUE_NAME, add_update_inventory,
-                        call_extract_api, identify_extract_item,
-                        load_to_arcxp, transform_content_item,
-                        transform_image_item)
+                        call_extract_api, identify_extract_item, load_to_arcxp,
+                        transform_content_item, transform_image_item)
+from decouple import config
 from orchestration_workflow import (AdapterTransformWorkflow,
                                     TemporalAdapterWorkflow)
+from temporalio.client import Client
+from temporalio.worker import Worker
 
 # Configuration from environment variables
 TEMPORAL_SERVER_URL = config("TEMPORAL_SERVER_URL", "localhost:7233")

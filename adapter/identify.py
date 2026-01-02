@@ -1,6 +1,11 @@
+import json
+import pprint
 import re
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
+
+from decouple import config
 
 try:
     from adapter.extract import extract_cms_source
@@ -56,11 +61,11 @@ class MissingArcIdException(Exception):
 def identify_content_type(content_item: ContentItem, org: str):
     """
     CUSTOMIZE: Update this function to identify your content types.
-    
+
     This function determines:
     1. What Arc XP content type this item is (story, image, video, etc.)
     2. Which converter class to use for transformation
-    
+
     Key customization points:
     - Update field names that identify stories (line 68)
     - Update image detection logic (line 78)
@@ -78,7 +83,11 @@ def identify_content_type(content_item: ContentItem, org: str):
         content_item.arc_xp_type = ContentTypeArcXP.STORY.value
         # html content will use a different converter
         string = content_item.content.get("many_lines_of_content", "")
-        has_html = bool(re.search(r'<[^>]+>', ' '.join(string) if isinstance(string, list) else string))
+        has_html = bool(
+            re.search(
+                r"<[^>]+>", " ".join(string) if isinstance(string, list) else string
+            )
+        )
         if has_html:
             content_item.converter_name = ConverterNames.HTML_STORY.value
         else:
@@ -154,7 +163,7 @@ def identify_source_item(source_item: dict, org: str) -> dict:
 if __name__ == "__main__":
     """
     Test examples for the identify function.
-    
+
     Uncomment the examples you want to run. Each example demonstrates different
     aspects of content identification:
     - Different content types (story, HTML story, recipe, image)
@@ -162,11 +171,7 @@ if __name__ == "__main__":
     - Using fixtures vs live API data
     - Error cases
     """
-    import json
-    from pathlib import Path
-    import pprint
-
-    org = "cetest"
+    org = config("ORG", "cetest")
     current_dir = Path(__file__).parent
     fixtures_dir = current_dir.parent / "fixtures"
 
@@ -188,7 +193,7 @@ if __name__ == "__main__":
     fixture_path = fixtures_dir / "fake_news_with_content_image.json"
     with open(fixture_path, "r") as f:
         story_data = json.load(f)
-    
+
     result = identify_source_item(story_data, org)
     print(f"Type: {result['arc_xp_type']}")
     print(f"Converter: {result['converter_name']}")
@@ -201,7 +206,7 @@ if __name__ == "__main__":
     # fixture_path = fixtures_dir / "fake_news_html.json"
     # with open(fixture_path, "r") as f:
     #     html_story_data = json.load(f)
-    # 
+    #
     # result = identify_source_item(html_story_data, org)
     # print(f"Type: {result['arc_xp_type']}")
     # print(f"Converter: {result['converter_name']}")
@@ -214,7 +219,7 @@ if __name__ == "__main__":
     # fixture_path = fixtures_dir / "fake_news_recipe.json"
     # with open(fixture_path, "r") as f:
     #     recipe_data = json.load(f)
-    # 
+    #
     # result = identify_source_item(recipe_data, org)
     # print(f"Type: {result['arc_xp_type']}")
     # print(f"Converter: {result['converter_name']}")
@@ -224,7 +229,9 @@ if __name__ == "__main__":
     # EXAMPLE 5: Identify an image (ImageConverter)
     # ============================================================================
     print("\n=== Example 5: Identify an image ===")
-    image_data = {"url": "https://images.pexels.com/photos/416160/pexels-photo-416160.jpeg"}
+    image_data = {
+        "url": "https://images.pexels.com/photos/416160/pexels-photo-416160.jpeg"
+    }
     result = identify_source_item(image_data, org)
     print(f"Type: {result['arc_xp_type']}")
     print(f"Converter: {result['converter_name']}")

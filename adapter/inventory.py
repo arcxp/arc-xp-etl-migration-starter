@@ -1,7 +1,12 @@
-import arrow
-import os
 import json
+import os
+import pprint
+import sqlite3
+from pathlib import Path
+
+import arrow
 from decouple import config
+
 
 class FakeNewsToArcInventory:
     def __init__(self, env: str, max_workers: int = 8):
@@ -63,32 +68,58 @@ class FakeNewsToArcInventory:
             cursor.execute(sql, inventory)
         except Exception as e:
             sql = """ UPDATE inventory SET fake_news_identifier = ?, converter_function = ?, status_note = ?, updated_date = ? WHERE arc_id = ? AND env = ? AND content_type = ?"""
-            cursor.execute(sql, (inventory[3], inventory[4], inventory[5], inventory[6], inventory[0], inventory[1], inventory[2]))
+            cursor.execute(
+                sql,
+                (
+                    inventory[3],
+                    inventory[4],
+                    inventory[5],
+                    inventory[6],
+                    inventory[0],
+                    inventory[1],
+                    inventory[2],
+                ),
+            )
         self.conn.commit()
         return cursor.lastrowid
 
-    def load_inventory(self, arc_id: str, env: str, content_type: str, identifier: str, converter: str, status_note: str) -> None:
+    def load_inventory(
+        self,
+        arc_id: str,
+        env: str,
+        content_type: str,
+        identifier: str,
+        converter: str,
+        status_note: str,
+    ) -> None:
         """Add inventory to database"""
-        self.add_inventory((arc_id, self.env, content_type, identifier, converter, status_note, arrow.utcnow().format("YYYY-MM-DD HH:mm:SS.SSS")))
+        self.add_inventory(
+            (
+                arc_id,
+                self.env,
+                content_type,
+                identifier,
+                converter,
+                status_note,
+                arrow.utcnow().format("YYYY-MM-DD HH:mm:SS.SSS"),
+            )
+        )
         return
+
 
 if __name__ == "__main__":
     """
     Test examples for the inventory database.
-    
+
     Uncomment the examples you want to run. Each example demonstrates different
     aspects of inventory management:
     - Database initialization
     - Adding items with different statuses
     - Updating item status (upsert behavior)
     """
-    import sqlite3
-    from pathlib import Path
-    import pprint
-
     current_dir = Path(__file__).parent
     fixtures_dir = current_dir.parent / "fixtures"
-    env = "sandbox"
+    env = config("ENV", "sandbox")
 
     # ============================================================================
     # EXAMPLE 1: Initialize database and add a single item
@@ -96,18 +127,20 @@ if __name__ == "__main__":
     print("\n=== Example 1: Initialize database and add a single item ===")
     inventory_db = FakeNewsToArcInventory(env)
     inventory_db.inventory_db()
-    
+
     fixture_path = fixtures_dir / "fake_news_with_content_image_identified.json"
     with open(fixture_path, "r") as f:
         fixture_data = json.load(f)
-    
+
     inventory_db.load_inventory(
         fixture_data["ans_id"],
         env,
         fixture_data.get("arc_xp_type"),
-        fixture_data.get("content", {}).get("extra_properties", {}).get("identifier", ""),
+        fixture_data.get("content", {})
+        .get("extra_properties", {})
+        .get("identifier", ""),
         fixture_data.get("converter_name", ""),
-        "inventoried"
+        "inventoried",
     )
     print(f"Added item: {fixture_data['ans_id']} with status 'inventoried'")
 
@@ -120,19 +153,18 @@ if __name__ == "__main__":
     # content_type = fixture_data.get("arc_xp_type")
     # identifier = fixture_data.get("content", {}).get("extra_properties", {}).get("identifier", "")
     # converter = fixture_data.get("converter_name", "")
-    # 
+    #
     # # Status 1: Inventoried (after identification)
     # inventory_db.load_inventory(arc_id, env, content_type, identifier, converter, "inventoried")
     # print(f"Status updated: inventoried")
-    # 
+    #
     # # Status 2: Transformed (after conversion)
     # inventory_db.load_inventory(arc_id, env, content_type, identifier, converter, "transformed")
     # print(f"Status updated: transformed")
-    # 
+    #
     # # Status 3: Submitted (after loading to Arc XP)
     # inventory_db.load_inventory(arc_id, env, content_type, identifier, converter, "transformed_and_submitted_to_migration_center")
     # print(f"Status updated: transformed_and_submitted_to_migration_center")
-
 
     # Close the connection to ensure the database file is written to disk
     inventory_db.conn.close()

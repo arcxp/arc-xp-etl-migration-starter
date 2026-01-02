@@ -1,15 +1,20 @@
+import json
+import pprint
+from pathlib import Path
+
 import requests
+from decouple import config
 
 
 def extract_cms_source():
     """
     CUSTOMIZE: Replace this function to connect to your CMS API.
-    
+
     This function should:
     1. Connect to your CMS API endpoint
     2. Authenticate if required
     3. Return a list of content items from your CMS
-    
+
     Returns:
         list: List of content items (dicts) from your CMS
     """
@@ -28,7 +33,7 @@ def extract_cms_source():
 if __name__ == "__main__":
     """
     Test examples for extracting content from your CMS.
-    
+
     Uncomment the examples you want to run. Each example demonstrates different
     aspects of content extraction:
     - Basic extraction
@@ -37,10 +42,6 @@ if __name__ == "__main__":
     - Authentication
     - Pagination
     """
-    import pprint
-    import json
-    from pathlib import Path
-
     # ============================================================================
     # EXAMPLE 1: Basic extraction
     # ============================================================================
@@ -55,7 +56,7 @@ if __name__ == "__main__":
     # ============================================================================
     # print("\n=== Example 2: Inspect extracted data structure ===")
     # extract = extract_cms_source()
-    # 
+    #
     # if isinstance(extract, list):
     #     print(f"Total items: {len(extract)}")
     #     if len(extract) > 0:
@@ -96,12 +97,12 @@ if __name__ == "__main__":
     # print("\n=== Example 5: Extract with authentication ===")
     # # This example shows how to customize extract_cms_source() for authentication
     # # Uncomment and modify for your CMS
-    # 
+    #
     # # from decouple import config
     # # source_url = "https://your-cms-api.com/content"
     # # token = config("CMS_API_TOKEN")
     # # headers = {"Authorization": f"Bearer {token}"}
-    # # 
+    # #
     # # req = requests.get(source_url, headers=headers, timeout=30)
     # # if req.ok:
     # #     extract = req.json()
@@ -115,11 +116,11 @@ if __name__ == "__main__":
     # print("\n=== Example 6: Extract with pagination ===")
     # # This example shows how to handle paginated APIs
     # # Uncomment and modify for your CMS
-    # 
+    #
     # # all_items = []
     # # page = 1
     # # page_size = 100
-    # # 
+    # #
     # # while True:
     # #     source_url = f"http://127.0.0.1:8000/?page={page}&size={page_size}"
     # #     req = requests.get(source_url)
@@ -133,6 +134,5 @@ if __name__ == "__main__":
     # #         page += 1
     # #     else:
     # #         break
-    # # 
+    # #
     # # print(f"\nTotal items extracted: {len(all_items)}")
-

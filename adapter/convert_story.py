@@ -1,9 +1,12 @@
 import ast
-import arrow
-
+import json
+from pathlib import Path
 from urllib.parse import urlparse
 
+import arrow
 import jmespath
+from decouple import config
+
 try:
     from adapter.extract import extract_cms_source
     from adapter.utils import generate_ans_id
@@ -11,6 +14,7 @@ except ImportError:
     # Fallback for when running as a script directly
     from extract import extract_cms_source
     from utils import generate_ans_id
+
 from html2ans.default import Html2Ans
 
 VERSION = "0.10.11"
@@ -87,7 +91,7 @@ class StoryConverter:
     def set_headline(self, text: str = ""):
         """
         CUSTOMIZE: Update field name to match your CMS.
-        
+
         Maps your CMS headline field to ANS headlines.basic
         """
         # set the headline from source data. method allows for an override though converter won't use it.
@@ -112,7 +116,9 @@ class StoryConverter:
         publish_date = self.source_data.get("publish_date")
         if publish_date:
             # Parse and reformat the date to have 3 decimal places (milliseconds) and Z timezone
-            publish_date = arrow.get(publish_date).format("YYYY-MM-DDTHH:mm:ss.SSS") + "Z"
+            publish_date = (
+                arrow.get(publish_date).format("YYYY-MM-DDTHH:mm:ss.SSS") + "Z"
+            )
             self.ans["publish_date"] = self.ans["display_date"] = publish_date
             self.mc["arcAdditionalProperties"]["story"]["publish"] = True
 
@@ -145,7 +151,9 @@ class StoryConverter:
             if not reference_format or failed_reference_format:
                 # we know in fake-news source data if an author exists then the 2nd item a comma delimited string is the organization
                 org = "" if len(name) < 2 else name[1].strip()
-                self.ans["credits"] = {"by": [{"name": name[0], "org": org, "type": "author"}]}
+                self.ans["credits"] = {
+                    "by": [{"name": name[0], "org": org, "type": "author"}]
+                }
 
     def set_taxonomy_tags(self, tags_list=None):
         # fake-news source data not expected to exist; method stub still included.
@@ -158,7 +166,7 @@ class StoryConverter:
     def set_section(self, primary=True, text=""):
         """
         CUSTOMIZE: Update field name and add section mapping if needed.
-        
+
         Maps your CMS section field to Arc XP section references.
         You may want to add a mapping dictionary if section names differ or you are restructuring your section hierarchy.
         """
@@ -190,12 +198,12 @@ class StoryConverter:
     def set_content_elements(self, story_data=None):
         """
         CUSTOMIZE: Every organization needs to customize this method.
-        
+
         This method processes the CMS content into ANS content_elements, the "body" of your Arc XP story.
         Most organizations will need to either:
         1. Override this method in a subclass, or
         2. Modify the logic here to match your content structure
-        
+
         Content formats vary significantly between CMSs, so this is the
         most commonly customized method in the converter.
         """
@@ -254,10 +262,10 @@ class StoryConverter:
     def build_ans(self):
         """
         Builds the complete ANS object by calling all setter methods.
-        
+
         CUSTOMIZE: Override this method in a subclass to add custom ANS fields.
         Call super().build_ans() first, then add your custom field setters.
-        
+
         Example:
             def build_ans(self):
                 super().build_ans()  # Set standard fields
@@ -282,14 +290,15 @@ class StoryConverter:
 class StoryConverterHTMLBody(StoryConverter):
     """
     Example of subclassing StoryConverter to handle different content formats.
-    
+
     This demonstrates how to override set_content_elements() for HTML content.
     Most organizations will need to create similar subclasses for their content types.
     """
+
     def set_content_elements(self, story_data=None):
         """
         CUSTOMIZE: Example of overriding set_content_elements() for HTML content.
-        
+
         This is a common pattern - subclass StoryConverter and override
         set_content_elements() to handle your specific content format.
         """
@@ -391,7 +400,7 @@ def get_converter_class(converter_name: str):
 if __name__ == "__main__":
     """
     Test examples for story conversion to Arc XP ANS format.
-    
+
     Uncomment the examples you want to run. Each example demonstrates different
     aspects of story conversion:
     - Different converter types (standard, HTML, recipe)
@@ -399,12 +408,9 @@ if __name__ == "__main__":
     - Image handling
     - Migration Center payload structure
     """
-    import json
-    from pathlib import Path
-
-    org = "cetest"
-    env = "sandbox"
-    website = "cetest"
+    org = config("ORG", "cetest")
+    env = config("ENV", "sandbox")
+    website = config("WEBSITE", "cetest")
     current_dir = Path(__file__).parent
     fixtures_dir = current_dir.parent / "fixtures"
 
@@ -440,7 +446,7 @@ if __name__ == "__main__":
     # fixture_path = fixtures_dir / "fake_news_html_identified.json"
     # with open(fixture_path, "r") as f:
     #     fixture_data = json.load(f)
-    # 
+    #
     # converted = StoryConverterHTMLBody(
     #     org=org,
     #     env=env,
@@ -461,7 +467,7 @@ if __name__ == "__main__":
     # fixture_path = fixtures_dir / "fake_news_recipe_identified.json"
     # with open(fixture_path, "r") as f:
     #     fixture_data = json.load(f)
-    # 
+    #
     # converted = StoryConverterRecipeBody(
     #     org=org,
     #     env=env,
@@ -486,14 +492,14 @@ if __name__ == "__main__":
     # fixture_path = fixtures_dir / "fake_news_with_content_image_identified.json"
     # with open(fixture_path, "r") as f:
     #     fixture_data = json.load(f)
-    # 
+    #
     # # Get converter name from identified item
     # converter_name = fixture_data.get("converter_name", "StoryConverter")
     # print(f"Using converter: {converter_name}")
-    # 
+    #
     # # Get the converter class dynamically
     # ConverterClass = get_converter_class(converter_name)
-    # 
+    #
     # # Instantiate and convert
     # converted = ConverterClass(
     #     org=org,
@@ -512,7 +518,7 @@ if __name__ == "__main__":
     # fixture_path = fixtures_dir / "fake_news_with_content_image_identified.json"
     # with open(fixture_path, "r") as f:
     #     fixture_data = json.load(f)
-    # 
+    #
     # converted = StoryConverter(
     #     org=org,
     #     env=env,
@@ -521,7 +527,7 @@ if __name__ == "__main__":
     #     source_data=fixture_data["content"],
     # )
     # converted.build_ans()
-    # 
+    #
     # print("Migration Center Payload Structure:")
     # print(f"  ANS._id: {converted.mc['ANS']['_id']}")
     # print(f"  ANS.type: {converted.mc['ANS']['type']}")
@@ -538,7 +544,7 @@ if __name__ == "__main__":
     # fixture_path = fixtures_dir / "fake_news_with_content_image_identified.json"
     # with open(fixture_path, "r") as f:
     #     fixture_data = json.load(f)
-    # 
+    #
     # converted = StoryConverter(
     #     org=org,
     #     env=env,
@@ -547,7 +553,7 @@ if __name__ == "__main__":
     #     source_data=fixture_data["content"],
     # )
     # converted.build_ans()
-    # 
+    #
     # print(f"Content elements ({len(converted.ans['content_elements'])} items):")
     # for idx, element in enumerate(converted.ans['content_elements'], 1):
     #     element_type = element.get("type", "unknown")
@@ -568,7 +574,7 @@ if __name__ == "__main__":
     # fixture_path = fixtures_dir / "fake_news_with_content_image_identified.json"
     # with open(fixture_path, "r") as f:
     #     fixture_data = json.load(f)
-    # 
+    #
     # converted = StoryConverter(
     #     org=org,
     #     env=env,
@@ -577,18 +583,17 @@ if __name__ == "__main__":
     #     source_data=fixture_data["content"],
     # )
     # converted.build_ans()
-    # 
+    #
     # print(f"Images found: {len(converted.images_to_convert)}")
     # for img in converted.images_to_convert:
     #     image_url = img["url"]
     #     image_ans_id = generate_ans_id(image_url.lower(), org)
     #     print(f"\nImage URL: {image_url}")
     #     print(f"Generated ANS ID: {image_ans_id}")
-    #     
+    #
     #     # Find the image reference in content_elements
     #     for element in converted.ans["content_elements"]:
     #         if element.get("type") == "reference" and element.get("referent", {}).get("type") == "image":
     #             if element.get("referent", {}).get("id") == image_ans_id:
     #                 print("Image reference in content_elements:")
     #                 pprint.pprint(element)
-
