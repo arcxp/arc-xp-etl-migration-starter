@@ -1,11 +1,7 @@
-import pprint
 import re
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Optional
-from bs4 import BeautifulSoup
 
-import jmespath
 try:
     from adapter.extract import extract_cms_source
     from adapter.utils import generate_ans_id
@@ -156,37 +152,128 @@ def identify_source_item(source_item: dict, org: str) -> dict:
 
 
 if __name__ == "__main__":
+    """
+    Test examples for the identify function.
+    
+    Uncomment the examples you want to run. Each example demonstrates different
+    aspects of content identification:
+    - Different content types (story, HTML story, recipe, image)
+    - Single item vs batch processing
+    - Using fixtures vs live API data
+    - Error cases
+    """
     import json
     from pathlib import Path
+    import pprint
 
     org = "cetest"
-
-    # # Version 1: the extract function
-    # print("Extract data from fake-cms")
-    # extract = extract_cms_source()
-    # print(
-    #     "Process source data to identify each item and record its content type and create its arc id"
-    # )
-
-    # Version 2: image fixture
     current_dir = Path(__file__).parent
-    fixture_path = current_dir.parent / "fixtures" / "fake_news_with_content_image.json"
+    fixtures_dir = current_dir.parent / "fixtures"
+
+    # ============================================================================
+    # EXAMPLE 1: Extract from API and identify all items
+    # ============================================================================
+    # Uncomment to test with live data from the fake-news API
+    # print("\n=== Example 1: Extract from API and identify all items ===")
+    # extract = extract_cms_source()
+    # content_list = process_sources_for_identify(extract, org)
+    # print(f"Identified {len(content_list)} items:")
+    # for item in content_list:
+    #     print(f"  - {item['arc_xp_type']}: {item['ans_id']} ({item['converter_name']})")
+
+    # ============================================================================
+    # EXAMPLE 2: Identify a standard story (StoryConverter)
+    # ============================================================================
+    print("\n=== Example 2: Identify a standard story ===")
+    fixture_path = fixtures_dir / "fake_news_with_content_image.json"
     with open(fixture_path, "r") as f:
-        fixture_data = json.load(f)
-    extract = [fixture_data]
+        story_data = json.load(f)
+    
+    result = identify_source_item(story_data, org)
+    print(f"Type: {result['arc_xp_type']}")
+    print(f"Converter: {result['converter_name']}")
+    print(f"ANS ID: {result['ans_id']}")
 
-    print("-- Identify using fake_news_with_content_image fixture ---")
-    content_list = process_sources_for_identify(extract, org)
-    print(content_list)
+    # ============================================================================
+    # EXAMPLE 3: Identify an HTML story (StoryConverterHTMLBody)
+    # ============================================================================
+    # print("\n=== Example 3: Identify an HTML story ===")
+    # fixture_path = fixtures_dir / "fake_news_html.json"
+    # with open(fixture_path, "r") as f:
+    #     html_story_data = json.load(f)
+    # 
+    # result = identify_source_item(html_story_data, org)
+    # print(f"Type: {result['arc_xp_type']}")
+    # print(f"Converter: {result['converter_name']}")
+    # print(f"ANS ID: {result['ans_id']}")
 
-    print(
-        "-- Idenfiy [https://images.pexels.com/photos/416160/pexels-photo-416160.jpeg] --"
-    )
-    extract = [
-        {"url": "https://images.pexels.com/photos/416160/pexels-photo-416160.jpeg"}
-    ]
+    # ============================================================================
+    # EXAMPLE 4: Identify a recipe (StoryConverterRecipeBody)
+    # ============================================================================
+    # print("\n=== Example 4: Identify a recipe ===")
+    # fixture_path = fixtures_dir / "fake_news_recipe.json"
+    # with open(fixture_path, "r") as f:
+    #     recipe_data = json.load(f)
+    # 
+    # result = identify_source_item(recipe_data, org)
+    # print(f"Type: {result['arc_xp_type']}")
+    # print(f"Converter: {result['converter_name']}")
+    # print(f"ANS ID: {result['ans_id']}")
 
+    # ============================================================================
+    # EXAMPLE 5: Identify an image (ImageConverter)
+    # ============================================================================
+    print("\n=== Example 5: Identify an image ===")
+    image_data = {"url": "https://images.pexels.com/photos/416160/pexels-photo-416160.jpeg"}
+    result = identify_source_item(image_data, org)
+    print(f"Type: {result['arc_xp_type']}")
+    print(f"Converter: {result['converter_name']}")
+    print(f"ANS ID: {result['ans_id']}")
 
-    # IDENTIFY
-    content_list = process_sources_for_identify(extract, org)
-    print(content_list)
+    # ============================================================================
+    # EXAMPLE 6: Batch processing - identify multiple items
+    # ============================================================================
+    # print("\n=== Example 6: Batch processing - identify multiple items ===")
+    # batch_data = [
+    #     story_data,  # Standard story
+    #     image_data,  # Image
+    #     # Add more items as needed
+    # ]
+    # content_list = process_sources_for_identify(batch_data, org)
+    # print(f"Identified {len(content_list)} items:")
+    # for item in content_list:
+    #     print(f"  - {item['arc_xp_type']}: {item['ans_id']} ({item['converter_name']})")
+
+    # ============================================================================
+    # EXAMPLE 7: Error case - unidentified content
+    # ============================================================================
+    # print("\n=== Example 7: Error case - unidentified content ===")
+    # try:
+    #     unidentified_data = {
+    #         "title": "Unidentifiable Content",
+    #         "text_body": "This content lacks typical identifiers like headline or URL."
+    #     }
+    #     result = identify_source_item(unidentified_data, org)
+    # except UnidentifiedContentException as e:
+    #     print(f"Expected error: {e.message}")
+
+    # ============================================================================
+    # EXAMPLE 8: Error case - missing identifier for ANS ID generation
+    # ============================================================================
+    # print("\n=== Example 8: Error case - missing identifier ===")
+    # try:
+    #     # Story without URL or extra_properties.identifier
+    #     incomplete_data = {
+    #         "headline": "Test Story",
+    #         # Missing "url" and "extra_properties.identifier"
+    #     }
+    #     result = identify_source_item(incomplete_data, org)
+    # except MissingArcIdException as e:
+    #     print(f"Expected error: {e.message}")
+
+    # ============================================================================
+    # EXAMPLE 9: Full output - see all identified fields
+    # ============================================================================
+    # print("\n=== Example 9: Full output - see all identified fields ===")
+    # result = identify_source_item(story_data, org)
+    # pprint.pprint(result)

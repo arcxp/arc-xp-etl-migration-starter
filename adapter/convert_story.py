@@ -1,11 +1,6 @@
 import ast
 import arrow
 
-import pprint
-import re
-from dataclasses import dataclass
-from enum import Enum
-from typing import List, Optional
 from urllib.parse import urlparse
 
 import jmespath
@@ -378,13 +373,10 @@ CONVERTER_CLASSES = {
 def get_converter_class(converter_name: str):
     """
     Get a converter class by name.
-    
     Args:
         converter_name: Name of the converter class (e.g., "StoryConverter", "StoryConverterHTMLBody")
-    
     Returns:
         The converter class
-    
     Raises:
         ValueError: If the converter name is not found
     """
@@ -397,6 +389,16 @@ def get_converter_class(converter_name: str):
 
 
 if __name__ == "__main__":
+    """
+    Test examples for story conversion to Arc XP ANS format.
+    
+    Uncomment the examples you want to run. Each example demonstrates different
+    aspects of story conversion:
+    - Different converter types (standard, HTML, recipe)
+    - Dynamic converter selection
+    - Image handling
+    - Migration Center payload structure
+    """
     import json
     from pathlib import Path
 
@@ -404,71 +406,17 @@ if __name__ == "__main__":
     env = "sandbox"
     website = "cetest"
     current_dir = Path(__file__).parent
+    fixtures_dir = current_dir.parent / "fixtures"
 
-    # # convert fake-news article with html
-    # fixture_path = (
-    #     # current_dir.parent / "fixtures" / "fake_news_no_blurb_identified.json"
-    #     current_dir.parent
-    #     / "fixtures"
-    #     / "fake_news_html_identified.json"
-    # )
-    # with open(fixture_path, "r") as f:
-    #     fixture_data = json.load(f)
-    #
-    # converted = StoryConverterHTMLBody(
-    #     org=org,
-    #     env=env,
-    #     website=website,
-    #     ans_id=fixture_data["ans_id"],
-    #     source_data=fixture_data["content"],
-    # )
-    # print("-- fake news html --")
-    # converted.build_ans()
-    # pprint.pprint(converted.mc["circulations"])
-
-    print("-- fake news  --")
-    fixture_path = (
-        current_dir.parent / "fixtures" / "fake_news_with_content_image_identified.json"
-    )
+    # ============================================================================
+    # EXAMPLE 1: Convert a standard story (StoryConverter)
+    # ============================================================================
+    print("\n=== Example 1: Convert a standard story ===")
+    fixture_path = fixtures_dir / "fake_news_with_content_image_identified.json"
     with open(fixture_path, "r") as f:
         fixture_data = json.load(f)
 
-    # converted = StoryConverter(
-    #     org=org,
-    #     env=env,
-    #     website=website,
-    #     ans_id=fixture_data["ans_id"],
-    #     source_data=fixture_data["content"],
-    # )
-    #
-    # converted.build_ans()
-    # print('IMAGES TO CONVERT', converted.images_to_convert)
-    # print('MIGRATION CENTER PAYLOAD', converted.mc)
-
-    # print("-- fake news recipe --")
-    # fixture_path = current_dir.parent / "fixtures" / "fake_news_recipe_identified.json"
-    # with open(fixture_path, "r") as f:
-    #     fixture_data = json.load(f)
-    #
-    # converted = StoryConverterRecipeBody(
-    #     org=org,
-    #     env=env,
-    #     website=website,
-    #     ans_id=fixture_data["ans_id"],
-    #     source_data=fixture_data["content"],
-    # )
-    #
-    # converted.build_ans()
-    # pprint.pprint(converted.ans)
-    # print(converted.mc["circulations"])
-    #
-    # Example: Using a variable to select and instantiate a converter class
-    print("-- example: dynamic converter selection --")
-    converter_name = fixture_data["converter"]  # Set the converter name in a variable
-    ConverterClass = get_converter_class(converter_name)  # Get the class
-
-    # Now instantiate it
-    converted = ConverterClass(
+    converted = StoryConverter(
         org=org,
         env=env,
         website=website,
@@ -476,6 +424,171 @@ if __name__ == "__main__":
         source_data=fixture_data["content"],
     )
     converted.build_ans()
-    print(f"Used converter: {converter_name}")
-    print('IMAGES TO CONVERT', converted.images_to_convert)
-    print('MIGRATION CENTER PAYLOAD', converted.mc)
+    print(f"ANS ID: {converted.ans['_id']}")
+    print(f"Headline: {converted.ans['headlines']['basic']}")
+    print(f"Content elements: {len(converted.ans['content_elements'])} items")
+    print(f"Images to convert: {len(converted.images_to_convert)}")
+    if converted.images_to_convert:
+        print("  Image URLs:")
+        for img in converted.images_to_convert:
+            print(f"    - {img['url']}")
+
+    # ============================================================================
+    # EXAMPLE 2: Convert an HTML story (StoryConverterHTMLBody)
+    # ============================================================================
+    # print("\n=== Example 2: Convert an HTML story ===")
+    # fixture_path = fixtures_dir / "fake_news_html_identified.json"
+    # with open(fixture_path, "r") as f:
+    #     fixture_data = json.load(f)
+    # 
+    # converted = StoryConverterHTMLBody(
+    #     org=org,
+    #     env=env,
+    #     website=website,
+    #     ans_id=fixture_data["ans_id"],
+    #     source_data=fixture_data["content"],
+    # )
+    # converted.build_ans()
+    # print(f"ANS ID: {converted.ans['_id']}")
+    # print(f"Content elements: {len(converted.ans['content_elements'])} items")
+    # print("\nCirculations:")
+    # pprint.pprint(converted.mc["circulations"])
+
+    # ============================================================================
+    # EXAMPLE 3: Convert a recipe (StoryConverterRecipeBody)
+    # ============================================================================
+    # print("\n=== Example 3: Convert a recipe ===")
+    # fixture_path = fixtures_dir / "fake_news_recipe_identified.json"
+    # with open(fixture_path, "r") as f:
+    #     fixture_data = json.load(f)
+    # 
+    # converted = StoryConverterRecipeBody(
+    #     org=org,
+    #     env=env,
+    #     website=website,
+    #     ans_id=fixture_data["ans_id"],
+    #     source_data=fixture_data["content"],
+    # )
+    # converted.build_ans()
+    # print(f"ANS ID: {converted.ans['_id']}")
+    # print(f"Headline: {converted.ans['headlines']['basic']}")
+    # print(f"Description: {converted.ans.get('description', {}).get('basic', 'N/A')}")
+    # print(f"Content elements: {len(converted.ans['content_elements'])} items")
+    # print("\nContent elements structure:")
+    # pprint.pprint(converted.ans["content_elements"])
+    # print("\nCirculations:")
+    # pprint.pprint(converted.mc["circulations"])
+
+    # ============================================================================
+    # EXAMPLE 4: Dynamic converter selection
+    # ============================================================================
+    # print("\n=== Example 4: Dynamic converter selection ===")
+    # fixture_path = fixtures_dir / "fake_news_with_content_image_identified.json"
+    # with open(fixture_path, "r") as f:
+    #     fixture_data = json.load(f)
+    # 
+    # # Get converter name from identified item
+    # converter_name = fixture_data.get("converter_name", "StoryConverter")
+    # print(f"Using converter: {converter_name}")
+    # 
+    # # Get the converter class dynamically
+    # ConverterClass = get_converter_class(converter_name)
+    # 
+    # # Instantiate and convert
+    # converted = ConverterClass(
+    #     org=org,
+    #     env=env,
+    #     website=website,
+    #     ans_id=fixture_data["ans_id"],
+    #     source_data=fixture_data["content"],
+    # )
+    # converted.build_ans()
+    # print(f"Successfully converted using {converter_name}")
+
+    # ============================================================================
+    # EXAMPLE 5: Inspect Migration Center payload structure
+    # ============================================================================
+    # print("\n=== Example 5: Inspect Migration Center payload structure ===")
+    # fixture_path = fixtures_dir / "fake_news_with_content_image_identified.json"
+    # with open(fixture_path, "r") as f:
+    #     fixture_data = json.load(f)
+    # 
+    # converted = StoryConverter(
+    #     org=org,
+    #     env=env,
+    #     website=website,
+    #     ans_id=fixture_data["ans_id"],
+    #     source_data=fixture_data["content"],
+    # )
+    # converted.build_ans()
+    # 
+    # print("Migration Center Payload Structure:")
+    # print(f"  ANS._id: {converted.mc['ANS']['_id']}")
+    # print(f"  ANS.type: {converted.mc['ANS']['type']}")
+    # print(f"  ANS.headlines.basic: {converted.mc['ANS']['headlines']['basic']}")
+    # print(f"  Circulations count: {len(converted.mc['circulations'])}")
+    # print(f"  Publish flag: {converted.mc['arcAdditionalProperties']['story']['publish']}")
+    # print("\nFull MC payload:")
+    # pprint.pprint(converted.mc)
+
+    # ============================================================================
+    # EXAMPLE 6: Inspect content elements structure
+    # ============================================================================
+    # print("\n=== Example 6: Inspect content elements structure ===")
+    # fixture_path = fixtures_dir / "fake_news_with_content_image_identified.json"
+    # with open(fixture_path, "r") as f:
+    #     fixture_data = json.load(f)
+    # 
+    # converted = StoryConverter(
+    #     org=org,
+    #     env=env,
+    #     website=website,
+    #     ans_id=fixture_data["ans_id"],
+    #     source_data=fixture_data["content"],
+    # )
+    # converted.build_ans()
+    # 
+    # print(f"Content elements ({len(converted.ans['content_elements'])} items):")
+    # for idx, element in enumerate(converted.ans['content_elements'], 1):
+    #     element_type = element.get("type", "unknown")
+    #     if element_type == "text":
+    #         content_preview = element.get("content", "")[:50]
+    #         print(f"  {idx}. {element_type}: {content_preview}...")
+    #     elif element_type == "reference":
+    #         referent_type = element.get("referent", {}).get("type", "unknown")
+    #         referent_id = element.get("referent", {}).get("id", "N/A")
+    #         print(f"  {idx}. {element_type} ({referent_type}): {referent_id}")
+    #     else:
+    #         print(f"  {idx}. {element_type}")
+
+    # ============================================================================
+    # EXAMPLE 7: Test image reference generation
+    # ============================================================================
+    # print("\n=== Example 7: Test image reference generation ===")
+    # fixture_path = fixtures_dir / "fake_news_with_content_image_identified.json"
+    # with open(fixture_path, "r") as f:
+    #     fixture_data = json.load(f)
+    # 
+    # converted = StoryConverter(
+    #     org=org,
+    #     env=env,
+    #     website=website,
+    #     ans_id=fixture_data["ans_id"],
+    #     source_data=fixture_data["content"],
+    # )
+    # converted.build_ans()
+    # 
+    # print(f"Images found: {len(converted.images_to_convert)}")
+    # for img in converted.images_to_convert:
+    #     image_url = img["url"]
+    #     image_ans_id = generate_ans_id(image_url.lower(), org)
+    #     print(f"\nImage URL: {image_url}")
+    #     print(f"Generated ANS ID: {image_ans_id}")
+    #     
+    #     # Find the image reference in content_elements
+    #     for element in converted.ans["content_elements"]:
+    #         if element.get("type") == "reference" and element.get("referent", {}).get("type") == "image":
+    #             if element.get("referent", {}).get("id") == image_ans_id:
+    #                 print("Image reference in content_elements:")
+    #                 pprint.pprint(element)
+
