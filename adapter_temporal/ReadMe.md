@@ -1,4 +1,29 @@
-# Setup
+# Temporal Adapter
+
+## Overview
+
+The Temporal adapter provides **orchestrated execution** of the ETL pipeline. Unlike the standalone adapter, which requires you to run each script independently and manually update code to pass data between steps, the Temporal adapter automatically:
+
+- **Orchestrates data flow**: Passes data from function to function automatically
+- **Manages state transitions**: Moves through each stage (extract → identify → transform → load) without manual intervention
+- **Handles errors**: Automatically retries failed activities and continues processing other items
+- **Tracks progress**: Provides visibility into workflow execution through the Temporal UI
+- **Runs to completion**: Processes all items from start to finish (or error) without manual steps
+
+The workflow automatically handles the entire pipeline from extracting content from your CMS through loading transformed content into Arc XP, with built-in error handling and retry logic.
+
+### Note on Orchestration Approach
+
+**Temporal is one way to orchestrate the adapter functions** - you can orchestrate the functions in your adapter in any way that works for your organization. This repository uses Temporal to demonstrate one approach to coding the orchestration of adapter steps into a cohesive ETL application. 
+
+Alternative orchestration approaches include:
+- **AWS Step Functions** - Serverless workflow orchestration
+- **Bespoke orchestration code** - Custom orchestration logic using your preferred framework or language
+- **Other workflow engines** - Airflow, Prefect, Dagster, or similar tools
+
+The adapter functions themselves (in the `adapter/` directory) are designed to be orchestration-agnostic and can be called from any orchestration system. The Temporal implementation serves as a reference example of how to coordinate these functions into a production-ready ETL pipeline.
+
+## Setup
 
 ### One-time
 Install the Temporal Python SDK. in this repo, the Temporal SDK is installed automatically when you install the dependencies in `requirements.txt`.
@@ -168,4 +193,174 @@ The Temporal adapter uses a two-level workflow architecture:
 - **add_update_inventory**: Manages inventory tracking in SQLite database with status notes
 - **transform_content_item**: Converts source content to Arc XP ANS format using appropriate converter
 - **transform_image_item**: Converts image URLs to Arc XP ANS format
-- **load_to_arcxp**: Submits transformed content to Arc XP using Bulk Migration Center API (handles 50-item limit by chunking)
+- **load_to_arcxp**: Submits transformed content to Arc XP using the Migration Center Bulk API (handles 50-item limit by chunking)
+
+## Analyzing Workflow Logs for Problematic Items
+
+When reviewing workflow execution logs, you can identify items that failed at different stages of the pipeline. The example log file (`fixtures/workflow_logging_result.txt`) demonstrates how to analyze logs to find items that need attention.
+
+### How to Identify Problematic Items
+
+Search the logs for `ERROR` entries to find items that failed. The workflow logs include:
+- **Error messages** with full exception details
+- **Source content** that caused the failure (logged after errors)
+- **Item position** in the processing queue (e.g., "item 3/17")
+
+### Three Items in the Logs Fixture Requiring Attention
+
+Analysis of the example log file reveals three items that failed at different stages:
+
+#### 1. Item 3/17: Failed Identification
+
+**Error Location:** Line 39-64 in `workflow_logging_result.txt`
+
+**Problem:** The content item could not be identified as a valid Arc XP content type because it's missing the `url` field, which is required for story identification.
+
+**Error Message:**
+```
+ERROR:temporalio.activity:Error identifying content item: Source content cannot be identified as Arc XP content type. Update logic in identify_content_type().
+UnidentifiedContentException: Source content cannot be identified as Arc XP content type.
+```
+
+**Source Content:**
+```json
+{
+  "author": "Ronald McErrorson, Reuters",
+  "blurb": "",
+  "extra_properties": {"num_content_elements": 10},
+  "headline": "This fake news should error during identification",
+  "hero": "x",
+  "many_lines_of_content": {},
+  "publish_date": "2015-10-20T22:42:10.899059",
+  "section": "Elections"
+}
+```
+
+**How to Fix:**
+1. **Update the source data** to include a `url` field, or
+2. **Modify `adapter/identify.py`** to handle content items that don't have a `url` field by:
+   - Adding alternative identification logic (e.g., using `headline` + `publish_date` as a unique identifier)
+   - Updating `identify_content_type()` to support content without URLs
+   - Ensuring the identification logic matches your source CMS data structure
+
+#### 2. Item 6/17: Failed Transformation
+
+**Error Location:** Line 143-190 in `workflow_logging_result.txt`
+
+**Problem:** The `publish_date` field contains an invalid date format (`"not-a-valid-date-format"`) that cannot be parsed by the `arrow` library.
+
+**Error Message:**
+```
+ERROR:temporalio.activity:Error converting content item ACAYEWVUFRCDE3EYXQBJEC566Y: 
+Could not match input 'not-a-valid-date-format' to any of the following formats: 
+YYYY-MM-DD, YYYY-M-DD, YYYY-M-D, YYYY/MM/DD, ...
+arrow.parser.ParserError: Could not match input 'not-a-valid-date-format'
+```
+
+**Source Content:**
+```json
+{
+  "author": "Ronald McErrorson, Reuters",
+  "blurb": "This will cause errors",
+  "headline": "This fake news should error during conversion",
+  "publish_date": "not-a-valid-date-format",
+  "url": "https://example.com/error-story-conversion"
+}
+```
+
+**How to Fix:**
+1. **Fix the source data** to provide a valid date format, or
+2. **Enhance `adapter/convert_story.py`** in the `set_publish_date()` method to:
+   - Add validation and error handling for invalid date formats
+   - Provide a default date (e.g., current date) when parsing fails
+   - Log warnings for invalid dates while still allowing transformation to proceed
+   - Support additional date formats that your source CMS might use
+
+#### 3. Item 17/17: Failed Load to Arc XP
+
+**Error Location:** Line 518 in `workflow_logging_result.txt`
+
+**Problem:** The transformed ANS payload was rejected by Arc XP's Migration Center API because it contains invalid `content_elements` types. Specifically, the type `"heading1"` is not recognized by Arc XP's ANS schema.
+
+**Error Message:**
+```
+ERROR:temporalio.activity:Failed to load chunk 1: 400 - {
+  "failureCount": 1,
+  "content": [{
+    "success": false,
+    "reasons": [{
+      "ansId": "LJR5N6SXUEYC3FJU6NRNN6RGFU",
+      "ansType": "story",
+      "totalErrors": 2,
+      "errors": [
+        {
+          "dataPath": ".content_elements[2].type",
+          "params": "heading1",
+          "message": "Could not find schema for specified type"
+        },
+        {
+          "dataPath": ".content_elements[4].type",
+          "params": "heading1",
+          "message": "Could not find schema for specified type"
+        }
+      ]
+    }]
+  }]
+}
+```
+This error message came after the ANS has been submitted to Arc XP via the Migration Center API.  Migration Center API has reporting endpoints that you can visit to determine the status of an item's submission.  If you visit the `/migrations/v3/report/detail` endpoint you will see the full submission result including this error message.
+
+**How to Fix:**
+1. **Review Arc XP ANS documentation** to identify the correct content element types for headings
+2. **Update `adapter/convert_story.py`** in the `set_content_elements()` method to:
+   - Replace `"heading1"` with the correct ANS type (likely `"heading"` with a `level` property, or `"h1"`)
+   - Verify all content element types match Arc XP's ANS schema
+   - Add validation to ensure only valid ANS types are used
+   - Check the converter class used (in this case, `StoryConverterRecipeBody`) to ensure it generates valid ANS
+
+### Next Steps for Developers
+
+To get these three items successfully to Arc XP:
+
+1. **Examine the source data** for each problematic item:
+   - Review the source CMS to understand why these items have invalid data
+   - Determine if this is a data quality issue or a missing feature in the adapter
+
+2. **Update the adapter code** to handle edge cases:
+   - Add validation and error handling for missing required fields
+   - Support alternative data formats and structures
+   - Ensure all generated ANS conforms to Arc XP's schema
+
+3. **Test fixes incrementally**:
+   - Use the standalone adapter to test transformations on individual problematic items
+   - Verify the transformed ANS payloads are valid before running the full Temporal workflow
+   - Re-run the workflow and verify all items process successfully
+
+4. **Monitor for similar issues**:
+   - Review logs after each workflow run to identify new problematic items
+   - Consider adding validation earlier in the pipeline to catch issues before transformation
+   - Document common data quality issues and their solutions
+
+5. **Query the inventory database** to track items that failed:
+   ```python
+   from adapter.inventory import InventoryDB
+   inventory = InventoryDB(org="cetest", env="sandbox")
+   failed_items = inventory.load_inventory(
+       content_type="story",
+       status_note="transformation_failed"
+   )
+   ```
+
+The workflow's error handling ensures that these failures don't stop processing of other items, but they should be addressed to achieve 100% success rate.
+
+## Learning More About Temporal
+
+If you're new to Temporal or want to deepen your understanding, here are some helpful resources:
+
+- **[Step Functions vs Temporal: A Developer's Perspective](https://www.readysetcloud.io/blog/allen.helton/step-functions-vs-temporal/)** - A comprehensive comparison of AWS Step Functions and Temporal, covering building blocks, workflow design, execution environments, debugging, and cost considerations.
+
+- **[Temporal Beginner-Friendly Introduction](https://morningteofee.medium.com/temporal-beginner-friendly-introduction-2bf9f084e0ec)** - An accessible introduction to Temporal concepts and how it works.
+
+- **[Get Started with Temporal and Python](https://learn.temporal.io/getting_started/python/)** - Official Temporal documentation for getting started with the Python SDK, including setup guides, tutorials, and courses.
+
+- **[Build a Data Pipeline with Python](https://learn.temporal.io/tutorials/python/build-a-data-pipeline/)** - A hands-on tutorial that walks through building a data pipeline with Temporal and Python, similar to the ETL adapter pattern used in this repository.

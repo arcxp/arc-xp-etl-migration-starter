@@ -194,7 +194,7 @@ class StoryConverter:
 
     def set_content_elements(self, story_data=None):
         """
-        CUSTOMIZE: Everyone needs to customize this method.
+        CUSTOMIZE: Every organization needs to customize this method.
         
         This method processes the CMS content into ANS content_elements, the "body" of your Arc XP story.
         Most organizations will need to either:

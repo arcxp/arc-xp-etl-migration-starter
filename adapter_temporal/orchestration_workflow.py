@@ -9,7 +9,7 @@ from decouple import config
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from activities import (add_update_inventory, call_extract_api,
+    from adapter_temporal.activities import (add_update_inventory, call_extract_api,
                             identify_extract_item, load_to_arcxp,
                             transform_content_item, transform_image_item)
     from adapter_temporal.workflow_dataclasses import (IdentifiedItem, ImageData,

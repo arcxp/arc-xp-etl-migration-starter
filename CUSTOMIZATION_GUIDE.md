@@ -6,7 +6,7 @@ This guide helps you identify the key areas to customize when adapting this ETL 
 
 - [ ] **Extract** - Update `adapter/extract.py` to connect to your CMS API
 - [ ] **Identify** - Modify `adapter/identify.py` to recognize your content types
-- [ ] **Convert (content_elements)** - **CRITICAL** - Almost everyone needs to customize `set_content_elements()` or subclass `StoryConverter`
+- [ ] **Convert (content_elements)** - **CRITICAL** -  Every organization needs to customize `set_content_elements()` or subclass `StoryConverter`
 - [ ] **Convert (additional fields)** - Add ANS field methods for fields your organization needs
 - [ ] **Convert (custom converters)** - Create additional converter classes if needed
 - [ ] **Register Converters** - Add custom converters to `CONVERTER_CLASSES` in `adapter_temporal/activities.py`
@@ -14,12 +14,13 @@ This guide helps you identify the key areas to customize when adapting this ETL 
 - [ ] **Source System Name** - Update "fake-news" references to your CMS name
 - [ ] **Environment Variables** - Set `ORG`, `ENV`, `WEBSITE`, `BEARER_TOKEN`
 
-## Detailed Customization Points
+## Getting Started: Key Customization Points
+
+> **Note**: For detailed explanations of what each component does, see [adapter/ReadMe.md](adapter/ReadMe.md). This guide focuses on **how to customize** each component.
+>
+> **Important**: The points below are **starting places** for customization, not an exhaustive list. You will likely need to customize additional methods and areas as you work through your specific CMS requirements. See the [Finding Customization Points](#finding-customization-points) section below for methods to locate all customization opportunities in the codebase.
 
 ### 1. Extract Function (`adapter/extract.py`)
-
-**File:** `adapter/extract.py`  
-**Function:** `extract_cms_source()`
 
 **What to customize:**
 - API endpoint URL
@@ -44,19 +45,16 @@ def extract_cms_source():
 
 ### 2. Identify Content Type (`adapter/identify.py`)
 
-**File:** `adapter/identify.py`  
-**Function:** `identify_content_type()`
-
 **What to customize:**
 - Content type detection logic based on your source data structure
 - Field names that identify stories, images, videos, etc.
 - Converter selection logic
 - ANS ID generation source (what unique identifier to use)
 
-**Key areas:**
-- **Story identification** - Update field names that identify stories
+**Key areas to update:**
+- **Story identification** - Update field names that identify stories (e.g., `headline` → `title`)
 - **Image identification** - Update how images are detected
-- **Additional content types** - Add your custom content types here
+- **Additional content types** - Add detection logic for your custom content types
 - **ANS ID generation** - Update `set_ans_id()` to use your unique identifiers
 
 **Example:**
@@ -73,23 +71,22 @@ def identify_content_type(content_item: ContentItem, org: str):
 
 ### 3. Transform/Convert Functions (`adapter/convert_story.py`)
 
-**File:** `adapter/convert_story.py`  
-**Class:** `StoryConverter` and subclasses
-
 **What to customize:**
-This is not a complete list of the methods in this repository that you will likely customize, but a selection of the first places in which to start. You will likely add new methods also, to add transformations for other ANS fields that your organization requires.
+This is not a complete list of the methods in this repository that you may customize, but a selection of the first places in which to start. You will likely add new methods also, to add transformations for other ANS fields that your organization requires.
+
+**Priority customization points:**
 - **`base_ans` property:** Update `source.system` from "fake-news" to your CMS name
+- **`set_content_elements()`:** **CRITICAL** - Every organization needs to customize this. `content_elements` are the body of your story and contain lists, embeds and other formatting that will be unique to your organization's prior CMS.
 - **`set_headline()`:** Map your headline field name
 - **`set_publish()`:** Adjust date format parsing if needed
-- **`set_section()`:** Map your section field
-- **`set_content_elements()`:** **CRITICAL** -  Everyone needs to customize this. `content_elements` are the body of your story and contain lists, embeds and other formatting that will be unique to your organization's prior CMS.
+- **`set_section()`:** Map your section field and add section name mapping if needed
 - **`set_credits()`:** Map author/credit fields
 - **`set_canonical_url()`:** Map URL field
 
-**Key methods to review:**
+**Finding customization points:**
+- Look for `self.source_data.get("field_name")` - these are where source data is accessed
 - All `set_*()` methods map source fields to ANS fields
-- Each method has a comment explaining what it does
-- Look for `self.source_data.get("field_name")` - these are your customization points
+- See [adapter/ReadMe.md](adapter/ReadMe.md) for a complete reference of all converter methods
 
 **Example:**
 ```python
@@ -100,94 +97,15 @@ def set_headline(self, text: str = ""):
     )
 ```
 
-#### Creating Custom Converters
-
-**Most developers will need to:**
-1. **Subclass `StoryConverter`** for different content types
-2. **Override `set_content_elements()`** to handle your content structure
-3. **Add new `set_*()` methods** for additional ANS fields
-
-**Example: Custom Story Converter Subclass:**
-```python
-class StoryConverterCustomFormat(StoryConverter):
-    """
-    Custom converter for stories with a different content structure.
-    
-    Subclass StoryConverter and override set_content_elements() to handle
-    your specific content format.
-    """
-    
-    def set_content_elements(self, story_data=None):
-        """
-        CUSTOMIZE: Override this method to handle your content structure.
-        
-        This is the most commonly customized method since content formats
-        vary significantly between CMSs.
-        """
-        # Get your content data
-        data = story_data if story_data else self.source_data.get("body", "")
-        
-        # Process your content format
-        # Example: If your CMS provides structured content blocks
-        content_elements = []
-        for block in data:
-            if block["type"] == "paragraph":
-                content_elements.append({
-                    "type": "text",
-                    "content": block["text"]
-                })
-            elif block["type"] == "heading":
-                content_elements.append({
-                    "type": "heading1",
-                    "content": block["text"]
-                })
-            # Add more block type handling as needed
-        
-        self.ans["content_elements"] = content_elements
-    
-    def set_custom_field(self):
-        """
-        Add new methods for additional ANS fields your organization needs.
-        
-        Example: Setting a custom ANS field that's specific to your use case.
-        """
-        # TODO: Map your CMS field to ANS field
-        custom_value = self.source_data.get("your_custom_field", "")
-        if custom_value:
-            self.ans["your_custom_ans_field"] = custom_value
-```
-
-**Registering Custom Converters:**
-
-After creating a custom converter, register it in `adapter_temporal/activities.py`:
-
-```python
-# In adapter_temporal/activities.py, add your converter to CONVERTER_CLASSES
-CONVERTER_CLASSES = {
-    "StoryConverter": StoryConverter,
-    "StoryConverterHTMLBody": StoryConverterHTMLBody,
-    "StoryConverterRecipeBody": StoryConverterRecipeBody,
-    "ImageConverter": ImageConverter,
-    "StoryConverterCustomFormat": StoryConverterCustomFormat,  # Add your custom converter
-}
-```
-
-Then reference it in `adapter/identify.py` when identifying content types.
 
 ### 4. Image Converter (`adapter/convert_image.py`)
 
-**File:** `adapter/convert_image.py`  
-**Class:** `ImageConverter`
-
 **What to customize:**
-- Image URL extraction
+- Image URL extraction logic
 - Image metadata mapping (alt text, caption, etc.)
-- Image processing logic
+- Image processing and transformation logic
 
 ### 5. Inventory Database (`adapter/inventory.py`)
-
-**File:** `adapter/inventory.py`  
-**Class:** `FakeNewsToArcInventory`
 
 **What to customize:**
 - Database schema (if you need additional fields)
@@ -201,16 +119,15 @@ Then reference it in `adapter/identify.py` when identifying content types.
 
 **Files to update:**
 - `adapter/convert_story.py`: `"system": "fake-news"` → your CMS name
+- `adapter/convert_image.py`: `"system": "fake-news"` → your CMS name
 - Any logging messages that reference "fake-news"
 - Comments that mention "fake-news"
 
-### 7. Temporal Activities (Optional)
-
-**File:** `adapter_temporal/activities.py`
+### 7. Temporal Activities (Optional - only if using Temporal adapter)
 
 **What to customize:**
-- `call_extract_api()` - Only if using Temporal
-- API endpoint in Temporal activity
+- `call_extract_api()` - API endpoint (uses `EXTRACT_API_URL` environment variable)
+- Temporal server URL (uses `TEMPORAL_SERVER_URL` environment variable)
 
 ## Testing Your Customizations
 
@@ -221,7 +138,7 @@ Then reference it in `adapter/identify.py` when identifying content types.
 
 ## Creating Custom Converters
 
-**Most organizations will need to create custom converters.** Almost everyone will need to customize `set_content_elements()` or subclass `StoryConverter` to handle different content structures.
+**Every organization will need to customize `set_content_elements()` or subclass `StoryConverter`** to handle different content structures. Most organizations will also need to create additional custom converter classes for different content types or formats.
 
 ### Why Create Custom Converters?
 
@@ -231,7 +148,7 @@ Then reference it in `adapter/identify.py` when identifying content types.
 
 ### Pattern 1: Subclass StoryConverter for Content Elements
 
-**Most common customization:** Override `set_content_elements()` to handle your content structure.
+**Most common customization:** Override `set_content_elements()` to handle your conjjtent structure.
 
 **Example:**
 ```python
@@ -239,7 +156,7 @@ class StoryConverterCustomFormat(StoryConverter):
     """
     Custom converter for stories with structured content blocks.
     
-    Almost everyone needs to customize content_elements handling.
+    Every organization needs to customize content_elements handling.
     """
     
     def set_content_elements(self, story_data=None):
@@ -345,13 +262,25 @@ If your CMS uses different field names, search and replace:
 - `publish_date` → your date field
 - `section` → your section field
 
-### Pattern 2: Different Content Structure
+### Pattern 2: Reformatting and Concatenating Fields
+You may need to reformat original data or concatenate multiple source fields to create a single ANS field.
+
+**Common scenarios:**
+- **Date reformatting**: Convert from your CMS date format to Arc XP format
+- **URL processing**: Extract path from full URL, remove query parameters
+- **Author parsing**: Split "Name, Organization" format into separate fields
+- **Headline construction**: Combine multiple fields (e.g., `title + subtitle` or `category + title`)
+- **Identifier generation**: Create unique IDs from multiple source fields
+- **Re-map section hierarchy**: Map your CMS section names to Arc XP section names, especially if you're restructuring your section organization (e.g., "sports/baseball" → "/sports" or "news/local" → "/local-news") 
+
+
+### Pattern 3: Different Content Structure
 If your content structure differs:
 - **Subclass `StoryConverter`** and override `set_content_elements()`
 - Update `identify_content_type()` to detect your structure
 - Register your new converter class
 
-### Pattern 3: Additional Content Types
+### Pattern 4: Additional Content Types
 To add new content types:
 1. Add to `ContentTypeArcXP` enum in `adapter/identify.py`
 2. Add detection logic in `identify_content_type()`
@@ -411,14 +340,6 @@ class StoryConverterExtended(StoryConverter):
                 "name": self.source_data.get("wire_name", "")
             }
     
-    def set_expiration_date(self):
-        """Set expiration date if your content has one."""
-        # TODO: Map your expiration date field
-        exp_date = self.source_data.get("expires_at")
-        if exp_date:
-            # Format date appropriately
-            self.ans["expiration_date"] = exp_date
-    
     def build_ans(self):
         """Override build_ans to include all custom methods."""
         # Call parent to set standard fields
@@ -426,7 +347,6 @@ class StoryConverterExtended(StoryConverter):
         # Add your custom field setters
         self.set_subtitle()
         self.set_distributor()
-        self.set_expiration_date()
         return self.ans
 ```
 
@@ -441,12 +361,11 @@ class StoryConverterExtended(StoryConverter):
 - `subheadlines.basic` - Subtitle
 - `description.basic` - Story description/abstract
 - `taxonomy.tags` - Content tags
-- `taxonomy.sections` - Additional sections
 - `distributor` - For wire content
-- `expiration_date` - Content expiration
-- `additional_properties` - Custom metadata
 - `workflow` - Publishing workflow status
-- `revision` - Content revision information
+- `promo_items.basic` - For featured media in a story
+- `additional_properties` - Custom metadata
+- `additional_properties.expiration_date` - Only for images, and usually those that come in via a wires source
 
 ## Recommended Customization Order
 

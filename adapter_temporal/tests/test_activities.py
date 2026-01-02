@@ -32,40 +32,59 @@ class TestCallExtractApi:
     """Tests for call_extract_api activity."""
 
     @pytest.mark.asyncio
-    async def test_call_extract_api_success(self, mock_aiohttp_response):
+    @patch("adapter_temporal.activities.aiohttp.ClientSession")
+    async def test_call_extract_api_success(self, mock_client_session, mock_aiohttp_response):
         """Test successful API call returns data."""
         mock_aiohttp_response.json = AsyncMock(return_value=[{"headline": "Test Story"}])
+        mock_aiohttp_response.ok = True
         
-        with patch("adapter_temporal.activities.aiohttp.ClientSession") as mock_session:
-            mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.return_value = mock_aiohttp_response
-            
-            result = await call_extract_api()
-            
-            assert result == [{"headline": "Test Story"}]
+        mock_get = AsyncMock()
+        mock_get.__aenter__ = AsyncMock(return_value=mock_aiohttp_response)
+        mock_get.__aexit__ = AsyncMock(return_value=None)
+        
+        mock_session = AsyncMock()
+        mock_session.get = MagicMock(return_value=mock_get)
+        mock_session.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_session.__aexit__ = AsyncMock(return_value=None)
+        
+        mock_client_session.return_value = mock_session
+        
+        result = await call_extract_api()
+        
+        assert result == [{"headline": "Test Story"}]
 
     @pytest.mark.asyncio
-    async def test_call_extract_api_error_status(self):
+    @patch("adapter_temporal.activities.aiohttp.ClientSession")
+    async def test_call_extract_api_error_status(self, mock_client_session):
         """Test API call with error status returns empty list."""
         mock_response = AsyncMock()
         mock_response.ok = False
         mock_response.status = 500
         mock_response.text = AsyncMock(return_value="Internal Server Error")
         
-        with patch("adapter_temporal.activities.aiohttp.ClientSession") as mock_session:
-            mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.return_value = mock_response
-            
-            result = await call_extract_api()
-            
-            assert result == []
+        mock_get = AsyncMock()
+        mock_get.__aenter__ = AsyncMock(return_value=mock_response)
+        mock_get.__aexit__ = AsyncMock(return_value=None)
+        
+        mock_session = AsyncMock()
+        mock_session.get = MagicMock(return_value=mock_get)
+        mock_session.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_session.__aexit__ = AsyncMock(return_value=None)
+        
+        mock_client_session.return_value = mock_session
+        
+        result = await call_extract_api()
+        
+        assert result == []
 
     @pytest.mark.asyncio
-    async def test_call_extract_api_exception(self):
+    @patch("adapter_temporal.activities.aiohttp.ClientSession")
+    async def test_call_extract_api_exception(self, mock_client_session):
         """Test API call exception is re-raised."""
-        with patch("adapter_temporal.activities.aiohttp.ClientSession") as mock_session:
-            mock_session.return_value.__aenter__.side_effect = Exception("Connection error")
-            
-            with pytest.raises(Exception, match="Connection error"):
-                await call_extract_api()
+        mock_client_session.return_value.__aenter__.side_effect = Exception("Connection error")
+        
+        with pytest.raises(Exception, match="Connection error"):
+            await call_extract_api()
 
 
 class TestIdentifyExtractItem:
@@ -124,14 +143,14 @@ class TestIdentifyExtractItem:
         assert result is None
 
     @pytest.mark.asyncio
-    @patch("adapter_temporal.activities.Client.connect")
+    @patch("adapter_temporal.activities.get_temporal_client")
     @patch("adapter_temporal.activities.asyncio.to_thread")
     async def test_identify_extract_item_starts_child_workflow(
-        self, mock_to_thread, mock_client_connect, sample_source_content, sample_identified_item_dict, mock_temporal_client
+        self, mock_to_thread, mock_get_client, sample_source_content, sample_identified_item_dict, mock_temporal_client
     ):
         """Test child workflow is started with correct data."""
         mock_to_thread.return_value = sample_identified_item_dict
-        mock_client_connect.return_value = mock_temporal_client
+        mock_get_client.return_value = mock_temporal_client
         
         await identify_extract_item(sample_source_content, "testorg", "sandbox", "testwebsite")
         
@@ -201,13 +220,11 @@ class TestTransformImageItem:
     """Tests for transform_image_item activity."""
 
     @pytest.mark.asyncio
-    @patch("adapter_temporal.activities.generate_ans_id")
     @patch("adapter_temporal.activities.asyncio.to_thread")
     async def test_transform_image_item(
-        self, mock_to_thread, mock_generate_ans_id, sample_image_data
+        self, mock_to_thread, sample_image_data
     ):
         """Test image conversion works."""
-        mock_generate_ans_id.return_value = "IMAGE123"
         mock_converter = MagicMock()
         mock_converter.ans = {"_id": "IMAGE123", "type": "image"}
         mock_to_thread.return_value = mock_converter
@@ -246,7 +263,15 @@ class TestLoadToArcxp:
         mock_response.status = 200
         mock_response.json = AsyncMock(return_value={"status": "success"})
         
-        mock_session.return_value.__aenter__.return_value.post.return_value.__aenter__.return_value = mock_response
+        mock_post = AsyncMock()
+        mock_post.__aenter__ = AsyncMock(return_value=mock_response)
+        mock_post.__aexit__ = AsyncMock(return_value=None)
+        
+        mock_session_instance = AsyncMock()
+        mock_session_instance.post = MagicMock(return_value=mock_post)
+        mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+        mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+        mock_session.return_value = mock_session_instance
         
         result = await load_to_arcxp(sample_load_workflow_data)
         
@@ -278,7 +303,15 @@ class TestLoadToArcxp:
         mock_response.status = 200
         mock_response.json = AsyncMock(return_value={"status": "success"})
         
-        mock_session.return_value.__aenter__.return_value.post.return_value.__aenter__.return_value = mock_response
+        mock_post = AsyncMock()
+        mock_post.__aenter__ = AsyncMock(return_value=mock_response)
+        mock_post.__aexit__ = AsyncMock(return_value=None)
+        
+        mock_session_instance = AsyncMock()
+        mock_session_instance.post = MagicMock(return_value=mock_post)
+        mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+        mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+        mock_session.return_value = mock_session_instance
         
         result = await load_to_arcxp(large_load_data)
         
@@ -300,7 +333,15 @@ class TestLoadToArcxp:
         mock_response.status = 500
         mock_response.text = AsyncMock(return_value="Server Error")
         
-        mock_session.return_value.__aenter__.return_value.post.return_value.__aenter__.return_value = mock_response
+        mock_post = AsyncMock()
+        mock_post.__aenter__ = AsyncMock(return_value=mock_response)
+        mock_post.__aexit__ = AsyncMock(return_value=None)
+        
+        mock_session_instance = AsyncMock()
+        mock_session_instance.post = MagicMock(return_value=mock_post)
+        mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+        mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+        mock_session.return_value = mock_session_instance
         
         result = await load_to_arcxp(sample_load_workflow_data)
         
@@ -342,12 +383,20 @@ class TestLoadToArcxp:
         mock_response.status = 200
         mock_response.json = AsyncMock(return_value={"status": "success"})
         
-        mock_session.return_value.__aenter__.return_value.post.return_value.__aenter__.return_value = mock_response
+        mock_post = AsyncMock()
+        mock_post.__aenter__ = AsyncMock(return_value=mock_response)
+        mock_post.__aexit__ = AsyncMock(return_value=None)
+        
+        mock_session_instance = AsyncMock()
+        mock_session_instance.post = MagicMock(return_value=mock_post)
+        mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+        mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+        mock_session.return_value = mock_session_instance
         
         await load_to_arcxp(load_data)
         
         # Verify the URL includes sandbox prefix
-        call_args = mock_session.return_value.__aenter__.return_value.post.call_args
+        call_args = mock_session_instance.post.call_args
         assert "api.sandbox.testorg.arcpublishing.com" in str(call_args)
 
 
@@ -365,10 +414,12 @@ class TestAddUpdateInventory:
         await add_update_inventory(sample_inventory_input)
         
         mock_to_thread.assert_called_once()
+        # The function unpacks InventoryInput: _sync_add_update_inventory(identified_content, env, message)
         call_args = mock_to_thread.call_args[0]
-        assert isinstance(call_args[0], IdentifiedItem)
-        assert call_args[1] == "sandbox"
-        assert call_args[2] == "inventoried"
+        assert call_args[0] is not None  # Function reference (_sync_add_update_inventory)
+        assert isinstance(call_args[1], IdentifiedItem)  # identified_content
+        assert call_args[2] == "sandbox"  # env
+        assert call_args[3] == "inventoried"  # message
 
     @pytest.mark.asyncio
     @patch("adapter_temporal.activities.asyncio.to_thread")

@@ -1,182 +1,344 @@
-# Pre-Work: CONTENT MAPPING OF SOURCE DATA TO ANS FIELDS
+# Standalone Adapter
+
+## Note: Non-Orchestrated Execution
 
-# Start the fake-news server
+This standalone adapter is **not orchestrated**, meaning you must run each script independently and manually update code to pass data between steps. Each stage (extract, identify, transform, load) must be executed separately, and you need to modify the code to access the correct source content for each step.
 
-The fake-news server runs as a FastAPI service out of the `/fake-news` directory.  
+### When to Use the Standalone Adapter
 
-After installing the project requirements, open a terminal, fastapi dev fake-news/main.py and start Fast Api.  Leave this terminal running to keep the Rest API serving fake-news source content at `http://127.0.0.1:8000/`
+The standalone adapter is ideal for:
+- **Iterative development**: Modify and test transformation logic in small pieces
+- **Debugging**: Step through each stage individually to identify issues
+- **Learning**: Understand how each component works in isolation
+- **Customization**: Test converter modifications before integrating into the full pipeline
 
-```fastapi dev fake-news/main.py```
+For **orchestrated execution** that automatically passes data from function to function and moves through states until completion, see the [Temporal adapter](../adapter_temporal/ReadMe.md).
 
-![](../documentation/fake-news-fastapi-screenshot.jpg)
+---
 
-# EXTRACT
-- request payload from source cms (fake news)
-- begin individual processing of payload
-- APPEND - extract from supplementary source and append to initial data so complete transformation can occur
+## Pre-Work: Content Mapping of Source Data to ANS Fields
 
-I created a fake CMS's output to stand in for the data you would get from your actual target CMS.  
+Before you begin coding, you need to **map your source CMS data structure to Arc XP ANS format**. This mapping exercise helps you understand:
 
-You need to understand the data characteristics of your target CMS's data export.  You need to know where to find the parts that become important elements in Arc XP, like the article headline, the image source url, the section in which an article is published, the url that an article was published with. 
+- Which source fields correspond to which ANS fields
+- What data transformations are needed (date formats, URL structures, etc.)
+- Which fields are required vs. optional
+- How to handle different content types (stories, images, recipes, etc.)
 
+### How to Create Your Mapping
 
+1. **Examine your source CMS data export**
+   - Get sample JSON/XML exports from your CMS
+   - Identify all available fields and their data types
+   - Note field names, nested structures, and data formats
 
-# IDENTIFY
-- what kind of Arc object will this be, which transformation does it need, generate ANS ID
-(depending on identify results) 
+2. **Review Arc XP ANS schema**
+   - Reference: https://arcxp.github.io/ans-schema/
+   - Understand required vs. optional fields
+   - Identify ANS field structures and data types
 
-Your extract payload may give you commingled objects that would need to be treated very differently in the transformation stage, for instance if your extract could have one item be an article followed by another item that is an image.  Or, perhaps your extract will only return articles to you, but their formats are so different that they require different converters so you need to test for the existence of particular fields first and then use that test to pick the correct converter to apply.
+3. **Create a mapping document**
+   - List each ANS field you need to populate
+   - Document which source field(s) provide the data
+   - Note any transformations needed (formatting, parsing, combining fields)
+   - Identify fields that don't have a direct source (may need defaults or be skipped)
 
-It is a best practice to generate the ans id early in the process so that it can be attached to the object the entirety of its path through the ETL system. You may want to save the ans id and a selection of other identifying data from the source cms to an external inventory database. Then, you can use the inventory to run status queries and determine the health and success of your migrated data. 
+### Example Mapping (fake-news → ANS)
 
+| ANS Field | Source Field | Transformation Notes |
+|-----------|--------------|---------------------|
+| `ANS.headlines.basic` | `headline` | Direct mapping |
+| `ANS.content_elements` | `many_lines_of_content` | Array of strings, may contain image URLs |
+| `ANS.publish_date` | `publish_date` | Reformat from ISO to `YYYY-MM-DDTHH:mm:ss.SSSZ` |
+| `ANS.source.source_id` | `extra_properties.identifier` | UUID from nested object |
+| `ANS.credits.by[0].name` | `author` | Parse "Name, Organization" format |
+| `ANS.websites.website_primary_section` | `section` | Convert to section reference format |
+| `ANS.canonical_url` | `url` | Extract path, remove query parameters |
+| `ANS.promo_items.basic.url` | `hero` | Image URL, requires separate image conversion |
 
-# INVENTORY 
-- log in db to generate tracking record for future scripts
+### Required Fields for Stories
+- `ANS.headlines.basic` - Must have a headline
+- `ANS.content_elements` - Story body content
+- `ANS.websites.website_primary_section` - Section reference (required for publishing)
+- `ANS._id` - Unique identifier (generated from source identifier + org)
 
-Elements you may want to include in your inventory database include:
-- ans id
-- source's identifier
-- source's original url
-- source's arc xp content type or source's content type
+### Required Fields for Images
+- `ANS.additional_properties.originalUrl` - Publicly accessible image URL
+- `ANS._id` - Unique identifier (generated from image URL + org)
 
+### Common Transformations Needed
+- **Dates**: Your CMS date format → Arc XP format (`YYYY-MM-DDTHH:mm:ss.SSSZ`)
+- **URLs**: Full URLs → Path-only format for canonical URLs (not for images)
+- **Sections**: Section names → Section reference objects with `/section-name` format (not for images)
+- **Content**: Plain text/HTML → ANS content_elements array (only for stories)
+- **Authors**: Various formats → ANS credits structure
 
-# TRANSFORM 
-- reformat and process source data into ANS, could involve several transformations before final result is achieved
-- as a result of the pre-work mapping fake-news source content to ans fields, we developed four converters to be appropriately applied during the tranform steps
-  
-  - a story converter for the majority of fake-news story content
-  - a story converter for a subset of fake-news content that comes through with HTML markup instead of as an array of plain strings
-  - a story converter for a subset of fake-news content that are recipes
-  - an image converter for use when an image is included in fake-news story content
+The fake-news service (`/fake-news`) provides a complete example mapping. Review:
+- `fake-news/fake_content.py` - Source data structure
+- `adapter/convert_story.py` - Mapping implementation (see `set_*()` methods)
+- `adapter/identify.py` - Content type identification logic
+- `adapter/convert_image.py` - Image mapping implementation
 
-### base_ans
+### Image Mapping During Story Transformation
 
-ANS fields are set that are required for a published story or published image by default, even if they are set to empty.  Fields that need to have values set from the fake-news content will be set by specific methods targeted to them.
+Images in fake-news are **mapped during story transformation**, not as separate content items. This is a common pattern where images are embedded within story content:
 
-- `ANS._id` - The unique identifier required of all ANS content.  The identifier is created by combining the fake-news content identifier with the fake-news organization id and then turning this into a Base32 encoded hash that will be a 26-character string i.e. ABC123DEFGHJKMNOP456789RST
-- `ANS.version` - The most recent Arc xp version number, e.g. 0.10.11
-- `ANS.type` - `story` or `image`.  Other values that are not represented in the fake-news content include `video`, `gallery`, `author`, `redirect`.
-- `ANS.source.system` - The name of the original CMS, e.g. `fake-news`
-- `ANS.source.source_id` - The source system's identifier for the content that was transformed into this ANS
-- `ANS.owner.id` - The Arc XP organization id
+1. **Images in Story Content** (`many_lines_of_content`):
+   - During `set_content_elements()`, the converter processes each content line
+   - If a line contains an HTTP image URL (detected by `is_http_image_url()`), it:
+     - Creates an image reference in `content_elements` (not the image ANS itself)
+     - Adds the image URL to `images_to_convert` list for later conversion
+     - Generates the image ANS ID from the URL + org
 
-Unique ANS fields for a story:
-- `ANS.content_elements` - The body of the story
-- `ANS.headlines.basic` - The headline of the story
+2. **Hero/Featured Images** (`hero` field):
+   - During `set_promo_item()`, the `hero` field is checked
+   - If it's an image URL, it becomes `ANS.promo_items.basic`
+   - The image URL is also added to `images_to_convert` list
 
-Unique ANS fields for an image:
-- `ANS.additional_properties.originalUrl` - The image url from the source cms.  Must be publicly accessible or the image won't be imported into Arc XP.
-- `ANS.additional_properties.originalName` - The image's name. 
-- `ANS.additional_properties.published` - The flag that will cause the image to be published when it is loaded into Arc XP.
+3. **Separate Image Conversion**:
+   - Images in `images_to_convert` are converted separately using `ImageConverter`
+   - Each image gets its own ANS object with `ANS._id` generated from URL + org
+   - The story references these images using their ANS IDs
 
-### set_alt_text
 
-Images set an optional alt text property (`ANS.alt-text`)
+## Next Steps
 
-### set_caption
+After completing your mapping:
+1. Update `adapter/extract.py` to connect to your CMS
+2. Modify `adapter/identify.py` to recognize your content types
+3. Customize converters in `adapter/convert_story.py` and `adapter/convert_image.py`
+4. Test each transformation step individually using the standalone adapter
 
-Images set an optional caption property (`ANS.caption`)
+See `CUSTOMIZATION_GUIDE.md` for detailed customization instructions.
 
-### set_content_elements
+---
 
-Story paragraphs are recorded in the content elements array (`ANS.content_elements`). Images do not use the content elements array.
 
-The story converter uses a library that includes parsers to turn HTML content into the different kinds of content elements: plain text, lists, headings, etc.  The library is meant for HTML content, but can also be adapted for use with straight text.  The story converter shows very basic use of the HTML2ANS library in both situations.  A developer can import the HTML2ANS library and add custom subclasses to the adapter to examine and replace elements of source content with customized ANS.
+## ETL Pipeline Stages
 
-### set_credits
+The standalone adapter implements four main stages of the ETL pipeline. Each stage can be run independently, allowing you to test and debug incrementally.
 
-Author information (`ANS.credits.by`) is optional in Arc XP stories, and is found in the fake-news story content. ANS allows for other optional author fields (`ANS.credits.*`) that are not represented in the fake-news converter.
+### EXTRACT
 
-Author information is optional in Arc XP images, and is not found in the fake-news image content, so the fake-news image converter does not contain a credits stub method.
+**Purpose**: Retrieve content from your source CMS
 
-### set_description
+**Implementation**: `adapter/extract.py`
 
-Description (`ANS.description.basic: str`) is an optional field for story content, and may be left out of the final ANS transformation.  Fake-news recipe source content contains a description, but the other story sources do not.
+The extract stage requests payload data from your CMS source. The fake-news service (`/fake-news`) provides a mock CMS that simulates this behavior.
 
-Description does not apply to image content.
+**Key Considerations**:
+- Understand your CMS's data export format (JSON, XML, etc.)
+- Identify where critical fields are located (headlines, URLs, sections, images)
+- Handle authentication if required
+- Consider pagination if your CMS returns large datasets
 
-### set_distributor
+**Note**: The current implementation does not include supplementary data extraction (e.g., fetching additional metadata from other endpoints). You may need to extend `extract.py` to append data from multiple sources if your transformation requires information beyond what a single API call provides. 
 
-A distributor property (`ANS.distributor.*``) attaches a restriction to an Arc XP content such that it can only be used on a specfic website in the Arc XP organization, and if the content is an image, the distributor enables a filter that can be used in the photo Center UI.
 
-Distributors on stories are most often used when the story comes from an external source delivered to the organization as an inbound wire, and so in the fake-news coverter the distributor property is not included in the story ANS. 
 
-The fake-news image converter includes a method to demonstrate setting the property.
+### IDENTIFY
 
-### set_expiration_date
+**Purpose**: Determine content type, select appropriate converter, and generate Arc XP ANS IDs
 
-Images can have an expiration date (`ANS.additional_properties.expiration_date`) which is most usually applied when the image comes into Arc XP from an external inbound wires source and the contract the organization has with the external source requires that after a certain timeframe the image must no longer be used. This field is the flag that allows a Photo Center process to clean up images that are not used inside of other Arc XP content.
+**Implementation**: `adapter/identify.py`
 
-Expiration date does not apply to stories.  The fake-news image converter includes a method to demonstrate setting the property.
+The identify stage processes each item from the extract to:
+- Determine the Arc XP content type (story, image, etc.)
+- Select the appropriate converter class for transformation
+- Generate a unique ANS ID early in the process
 
-### set_headline
+**Key Considerations**:
+- Your extract may contain **commingled objects** (articles mixed with images, videos, etc.) that require different transformation logic
+- Even if all items are stories, they may have **different formats** requiring different converters (e.g., HTML content vs. plain text, recipes vs. standard articles)
+- **Generate ANS IDs early** so they can be tracked throughout the ETL pipeline
+- Use field existence checks to determine content type (e.g., presence of `headline` + `url` indicates a story)
 
-Headline (`ANS.headlines.basic: str`) is a required for publish field for story content.  You must locate the headline field in your system's source content, or construct a headline out of several source content fields if necessary.
+**Best Practice**: Save the ANS ID and identifying metadata to an inventory database at this stage. This allows you to track the health and success of your migration and query status at any point. 
 
-Headline does not apply to image content.
 
-### set_original_name
+### INVENTORY
 
-Images set an optional but recommended property that associates a "file name" to the image after it is imported into Arc XP (`ANS.additional_properties.originalName`)
+**Purpose**: Track processed items and their status through the ETL pipeline
 
-### set_promo_item
+**Implementation**: `adapter/inventory.py`
 
-The story converter will set ANS fields to record a featured media item (`ANS.promo_items.*`).  Featured media does not apply to images.
+The inventory system maintains a SQLite database that records each processed item's journey through the pipeline.
 
-When an image is used as a featured media, the image has to be converted to ANS and that image ANS has to be sent to Arc XP. In the story where it is used ANS.promo_items contains a reference to the ANS id that the image will have in Arc XP. 
+**Recommended Inventory Fields**:
+- `ans_id` - The Arc XP identifier
+- `source_identifier` - Your CMS's unique identifier for the item
+- `source_url` - Original URL from your CMS
+- `content_type` - Arc XP content type (story, image, etc.)
+- `converter_function` - Which converter was used
+- `status_note` - Current status (inventoried, transformed, submitted_to_migration_center, etc.)
+- `env` - Environment (sandbox/production)
 
-The actual conversion of the featured media image into Arc XP image ANS has to happen in a seperate process after the story conversion, where the fake-news image source content is sent to the adapter and converted by the image converter. This adapter demonstrates creating a stand-in for the image's source content as part of the story conversion that contains the information necessary to allow the image converter to operate.
+**Usage**: Query the inventory database to:
+- Track migration progress
+- Identify failed items
+- Generate status reports
+- Resume interrupted migrations
 
-### set_publish
 
-The story converter will set two ANS fields 
-- `ANS.publish_date: date` 
-- `ANS.display_date: date`
+### TRANSFORM
 
-when fake-news contains a publish date. 
+**Purpose**: Convert source CMS content into Arc XP ANS (Arc Native Specification) format
 
-The converter also sets a field in the Migration Center payload 
-- `MC.arcAdditionalProperties.story.publish: True`
+**Implementation**: `adapter/convert_story.py`, `adapter/convert_image.py`
 
-that will cause the story ANS to be published as part of the load process sending the ANS into Arc XP.
+The transform stage applies the appropriate converter to reformat and process source data into ANS format. Based on the fake-news content mapping, this template includes four converters:
 
-The image converter sets the images as published by default without setting a specific publish date to the image ANS, instead letting the date be set automatically by Arc XP when the image ANS is accepted into Arc XP. 
+1. **StoryConverter** - Standard story content (plain text arrays)
+2. **StoryConverterHTMLBody** - Stories with HTML markup
+3. **StoryConverterRecipeBody** - Recipe content with structured data
+4. **ImageConverter** - Standalone images and images embedded in stories
 
-Another way to handle fake-news image dates could have been to carry the publish date from the story where the image url was used into the image source data, and then write the image converter to use a method that set the image's publish date and display date in the same way as the story's dates.
+**Customization**: Every organization will need to customize `set_content_elements()` or create converter subclasses. See the [Customization Guide](../CUSTOMIZATION_GUIDE.md) for detailed patterns.
 
-### set_section
+## ANS Field Reference
 
-Sections (`ANS.websites.website_primary_section`, `ANS.websites.website_sections`) are required to publish an Arc XP story.
+Converters build ANS objects by setting required and optional fields. The following sections document the key ANS fields and the converter methods that set them.
 
-Sections are not applied to Arc XP images.
+### Base ANS Structure
 
-### set_subheadline
+All ANS objects (stories and images) include these base fields, set by default even if empty:
 
-Subheadline (`ANS.subheadlines.basic: str`) is an optional field for story content, and may be left out of the final ANS transformation.  Fake-news source content does not contain a subheadline component.
+- **`ANS._id`** - Unique identifier (26-character Base32 hash generated from source identifier + organization ID)
+- **`ANS.version`** - Most current stable Arc XP version number (e.g., `0.10.11`)
+- **`ANS.type`** - Content type (`story`, `image`, `video`, `gallery`, `author`)
+- **`ANS.source.system`** - Name of the original CMS (e.g., `fake-news`)
+- **`ANS.source.source_id`** - Source system's unique identifier for this content
+- **`ANS.owner.id`** - Arc XP organization ID
 
-Subheadline does not apply to image content.
+### Story-Specific Fields
 
-### set_subtitle
+- **`ANS.headlines.basic`** - Story headline (required for publishing)
+- **`ANS.content_elements`** - Array containing the story body (text, headings, lists, images, etc.)
 
-Images set an optional subtitle property (`ANS.subtitle`)
+### Image-Specific Fields
 
-### set_subtype
+- **`ANS.additional_properties.originalUrl`** - Image URL from source CMS (must be publicly accessible)
+- **`ANS.additional_properties.originalName`** - Image filename
+- **`ANS.additional_properties.published`** - Boolean flag to publish image on import
 
-Subtype (`ANS.subtype`) is an optional ANS field that the fake-news process does not make use of.  Subtype often has applications for use with story ANS.  
+## Converter Methods Reference
 
-Subtype is not applicable for image ANS.
+Converters use `set_*()` methods to populate ANS fields. The following methods are available in the template converters. Most organizations will need to customize these methods or add new ones.
 
-### set_taxonomy_tags
+### Story Converter Methods
 
-Tags (`ANS.taxonomy.tags`) are optional in Arc XP stories.  Fake-news story content does not contain tags.
+#### `set_headline()`
+**ANS Field**: `ANS.headlines.basic`  
+**Required**: Yes (for publishing a story)  
+**Description**: Sets the story headline. You may need to construct this from multiple source fields (e.g., category + title).
 
-Tags are not applied to Arc XP images.
+#### `set_content_elements()`
+**ANS Field**: `ANS.content_elements`  
+**Required**: Yes  
+**Description**: **Most commonly customized method.** Processes story body content into ANS content elements array. The template uses the HTML2ANS library to convert HTML or plain text into structured content elements (text, headings, lists, etc.). You can extend HTML2ANS with custom subclasses for specialized content processing. You can also write bespoke methods to transform the source cms body.
 
-### set_unpublished
+#### `set_credits()`
+**ANS Field**: `ANS.credits.by`  
+**Required**: No  
+**Description**: Sets author information. ANS supports additional optional author fields (`ANS.credits.*`) beyond what the template implements.
 
-The image converter brings in fake-news images published by default.  This method shows how you would reverse this to bring an image in unpublished instead. 
+#### `set_publish()`
+**ANS Fields**: `ANS.publish_date`, `ANS.display_date`, `MC.arcAdditionalProperties.story.publish`  
+**Required**: No  
+**Description**: Sets publication dates and the Migration Center publish flag. Dates are reformatted from your CMS format to Arc XP format (`YYYY-MM-DDTHH:mm:ss.SSSZ`).
 
-Images are published when the ANS is sent into Arc XP with `ANS.additional_properties.published: true` 
+#### `set_section()`
+**ANS Fields**: `ANS.websites.website_primary_section`, `ANS.websites.website_sections`  
+**Required**: Yes (for publishing)  
+**Description**: Sets section references. You may need to map your CMS section names to Arc XP section names, especially if restructuring your section hierarchy.
 
-# LOAD 
-- send ANS payload to Arc XP via Migration Center API
+#### `set_canonical_url()`
+**ANS Field**: `ANS.canonical_url` (via circulation)  
+**Required**: No  
+**Description**: Sets the canonical URL. Full URLs are converted to path-only format (query parameters removed).
+
+#### `set_promo_item()`
+**ANS Field**: `ANS.promo_items.basic`  
+**Required**: No  
+**Description**: Sets featured media (hero image). When an image is used as featured media, it must be converted separately and referenced by its ANS ID. The template demonstrates creating image source data stand-ins during story conversion.
+
+#### `set_description()`
+**ANS Field**: `ANS.description.basic`  
+**Required**: No  
+**Description**: Sets story description/abstract. Used in recipe content but not standard stories in the template.
+
+#### `set_subheadline()`
+**ANS Field**: `ANS.subheadlines.basic`  
+**Required**: No  
+**Description**: Sets subheadline. Not used in fake-news content.
+
+#### `set_subtype()`
+**ANS Field**: `ANS.subtype`  
+**Required**: No  
+**Description**: Sets optional subtype field. Not used in the template.
+
+#### `set_taxonomy_tags()`
+**ANS Field**: `ANS.taxonomy.tags`  
+**Required**: No  
+**Description**: Sets content tags. Not used in fake-news content.
+
+### Image Converter Methods
+
+#### `set_original_name()`
+**ANS Field**: `ANS.additional_properties.originalName`  
+**Required**: No (but recommended)  
+**Description**: Sets the image filename.
+
+#### `set_caption()`
+**ANS Field**: `ANS.caption`  
+**Required**: No  
+**Description**: Sets image caption text.
+
+#### `set_alt_text()`
+**ANS Field**: `ANS.alt_text`  
+**Required**: No  
+**Description**: Sets image alt text for accessibility.
+
+#### `set_subtitle()`
+**ANS Field**: `ANS.subtitle`  
+**Required**: No  
+**Description**: Sets image subtitle.
+
+#### `set_distributor()`
+**ANS Field**: `ANS.distributor.*`  
+**Required**: No  
+**Description**: Attaches usage restrictions (e.g., specific website only). For images, enables Photo Center UI filtering. Commonly used for wire content.
+
+#### `set_expiration_date()`
+**ANS Field**: `ANS.additional_properties.expiration_date`  
+**Required**: No  
+**Description**: Sets image expiration date. Used for wire content with contractual usage timeframes. Enables Photo Center cleanup processes.
+
+#### `set_unpublished()`
+**ANS Field**: `ANS.additional_properties.published`  
+**Required**: No  
+**Description**: Sets image to unpublished state. Template sets images as published by default. 
+
+### LOAD
+
+**Purpose**: Submit transformed ANS content to Arc XP via the Migration Center API
+
+**Implementation**: `adapter/load.py`
+
+The load stage sends the complete Migration Center payload (ANS + circulations + metadata) to Arc XP. The template includes:
+
+- **Single item loading** - `migration_center_to_arcxp()` for individual content items
+- **Bulk loading** - `migration_center_to_arcxp_bulk()` for multiple items (handles 50-item API limit by chunking)
+
+**Migration Center Payload Structure**:
+- `ANS` - The transformed Arc XP content object
+- `circulations` - Section references, URLs, and website assignments
+- `arcAdditionalProperties` - Publishing flags and metadata
+
+**Key Considerations**:
+- Bulk API has a 50-item limit per request
+- Images should be submitted before stories that reference them
+- Authentication requires a valid Arc XP bearer token
+- Payloads are validated by Arc XP before acceptance
+
+**Note**: In the Temporal adapter, the load stage is orchestrated automatically. In the standalone adapter, you must call the load function manually after transformation.
