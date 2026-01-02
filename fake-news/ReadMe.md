@@ -13,11 +13,16 @@ This service generates realistic-looking news articles with randomized content, 
 
 ### Prerequisites
 
-Install the project dependencies (the `faker` library is required):
+1. **Create and activate a virtual environment** (if not already done):
+   ```bash
+   python -m venv venv
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   ```
 
-```bash
-pip install -r requirements.txt
-```
+2. **Install the project dependencies** (the `faker` library is required):
+   ```bash
+   pip install -r requirements.txt
+   ```
 
 ### Start the Server
 

@@ -26,17 +26,32 @@ The adapter functions themselves (in the `adapter/` directory) are designed to b
 ## Setup
 
 ### One-time
-Install the Temporal Python SDK. in this repo, the Temporal SDK is installed automatically when you install the dependencies in `requirements.txt`.
 
-```python -m pip install temporalio```
+1. **Create and activate a virtual environment** (if not already done):
+   ```bash
+   python -m venv venv
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   ```
 
-Install the Temporal CLI (e.g., using Homebrew on macOS):
+2. **Install dependencies** (includes Temporal Python SDK):
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. **Install the Temporal Python SDK** (if installing separately). In this repo, the Temporal SDK is installed automatically when you install the dependencies in `requirements.txt`.
+
+4. **Install the Temporal CLI** (e.g., using Homebrew on macOS):
 
 ```brew install temporal```
 
 ### Running
 
-1. In a terminal, run the project venv and start a local development Temporal Server.
+1. **Activate the virtual environment** (if not already active):
+   ```bash
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   ```
+
+2. **Start a local development Temporal Server**:
 
 ```temporal server start-dev```
 
@@ -46,7 +61,7 @@ When you start the local Temporal Service using the Temporal CLI (e.g., with a c
 
 This setup provides a convenient way to develop and test Temporal applications locally without needing to configure a full production-ready Temporal Cluster. Most Temporal SDKs will default to connecting to `localhost:7233` if no other connection address is specified.
 
-2. Populate an `.env` file at the root of the `arc-xp-etl-migration-starter` repository with appropriate values for
+3. **Populate an `.env` file** at the root of the `arc-xp-etl-migration-starter` repository with appropriate values for
 - an Arc XP bearer Token (`BEARER_TOKEN`)
 - the Arc XP environment where your objects are to be saved: sandbox or production (`ENV`)
 - the Arc XP organization id (`ORG`)
@@ -54,19 +69,19 @@ This setup provides a convenient way to develop and test Temporal applications l
 - (Optional) Temporal server URL (`TEMPORAL_SERVER_URL`, defaults to `localhost:7233`)
 - (Optional) Extract API endpoint URL (`EXTRACT_API_URL`, defaults to `http://127.0.0.1:8000/`)
 
-4. In another terminal, run the project venv and start the fake-news API, (see `/adapter/ReadMe.md`). You can view the feed in your browser at `http://127.0.0.1:8000`
+4. **In another terminal**, activate the virtual environment and start the fake-news API (see `/fake-news/ReadMe.md`). You can view the feed in your browser at `http://127.0.0.1:8000`
 
 ### Orchestration
 
 Use Workflows to orchestrate the execution of your data pipeline's steps. The Workflow will be responsible for executing the Activities, or steps, in your data pipeline, and handle any failures that may occur using retries and timeouts.
 
-5. In another terminal, run the project venv and start the Temporal Worker
+5. **In another terminal**, activate the virtual environment and start the Temporal Worker
 
 ```python run_worker.py ```
 
 **Note:** When you make changes to workflow or activity code, you need to stop `run_worker.py` (Ctrl+C) and run it again to pick up the changes.
 
-6. In another terminal, run the project venv and start the Temporal Workflow.  This will cause temporal to pull in the entire feed from Fast API and process each item to transform the stories, their images, and send the transformed content to Arc XP.
+6. **In another terminal**, activate the virtual environment and start the Temporal Workflow. This will cause temporal to pull in the entire feed from Fast API and process each item to transform the stories, their images, and send the transformed content to Arc XP.
 
 ``` python adapter_temporal/run_workflow.py ```
 
@@ -206,7 +221,7 @@ Search the logs for `ERROR` entries to find items that failed. The workflow logs
 - **Source content** that caused the failure (logged after errors)
 - **Item position** in the processing queue (e.g., "item 3/17")
 
-### Three Items in the Logs Fixture Requiring Attention
+### Three Items in the Example Logs Fixture Requiring Attention
 
 Analysis of the example log file reveals three items that failed at different stages:
 
@@ -237,10 +252,12 @@ UnidentifiedContentException: Source content cannot be identified as Arc XP cont
 ```
 
 **How to Fix:**
-1. **Update the source data** to include a `url` field, or
+1. **Update the source data** to include a `url` field. Do you need to make a secondary Query when extracting data to locate URLs for this kind of content? or
 2. **Modify `adapter/identify.py`** to handle content items that don't have a `url` field by:
    - Adding alternative identification logic (e.g., using `headline` + `publish_date` as a unique identifier)
    - Updating `identify_content_type()` to support content without URLs
+     - However, Arc XP stories require URLs and when migrating stories that have already been published, the best practice is to assign the same URL with which they were previously published. 
+     - If your extract does not contain URLs or other significant data, you may need to conduct a secondary extract and concatenate the two sources of data before conducting your identify action.
    - Ensuring the identification logic matches your source CMS data structure
 
 #### 2. Item 6/17: Failed Transformation
@@ -272,7 +289,8 @@ arrow.parser.ParserError: Could not match input 'not-a-valid-date-format'
 1. **Fix the source data** to provide a valid date format, or
 2. **Enhance `adapter/convert_story.py`** in the `set_publish_date()` method to:
    - Add validation and error handling for invalid date formats
-   - Provide a default date (e.g., current date) when parsing fails
+   - Do not include the date in data to be transformed
+     - Likely not a preferred option 
    - Log warnings for invalid dates while still allowing transformation to proceed
    - Support additional date formats that your source CMS might use
 

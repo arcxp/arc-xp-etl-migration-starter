@@ -31,12 +31,18 @@ You can extend the starter kit to support additional content types and content e
 
 ## Quick Start
 
-1. **Install dependencies**:
+1. **Create and activate a virtual environment**:
+   ```bash
+   python -m venv venv
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   ```
+
+2. **Install dependencies**:
    ```bash
    pip install -r requirements.txt
    ```
 
-2. **Set up environment variables** (create `.env` file):
+3. **Set up environment variables** (create `.env` file):
    ```bash
    BEARER_TOKEN=your_arc_xp_token
    ORG=your_organization_id
@@ -46,12 +52,12 @@ You can extend the starter kit to support additional content types and content e
    EXTRACT_API_URL=http://127.0.0.1:8000/  # Optional, defaults to fake-news
    ```
 
-3. **Start the mock CMS service** (for testing):
+4. **Start the mock CMS service** (for testing):
    ```bash
    fastapi dev fake-news/main.py
    ```
 
-4. **Choose your adapter**:
+5. **Choose your adapter**:
    - **For development/testing**: See [Standalone Adapter Guide](adapter/ReadMe.md)
    - **For production**: See [Temporal Adapter Guide](adapter_temporal/ReadMe.md)
 
@@ -59,7 +65,7 @@ You can extend the starter kit to support additional content types and content e
 
 ### Getting Started
 
-- **[Customization Guide](CUSTOMIZATION_GUIDE.md)** - **START HERE** - Comprehensive guide for adapting this starter kit to your CMS
+- **[Customization Guide](CUSTOMIZATION_GUIDE.md)** - **START HERE** - Guide for adapting this starter kit to your CMS
   - Quick start checklist
   - Selection of non-comprehensive customization points for each component
   - Common customization patterns
@@ -83,7 +89,7 @@ You can extend the starter kit to support additional content types and content e
 ### Supporting Services
 
 - **[Fake-News Mock CMS](fake-news/ReadMe.md)** - Mock CMS API for development and testing
-  - FastAPI service that generates realistic test content
+  - FastAPI service that generates test content
   - Includes error fixtures for testing failure scenarios
   - Reference implementation for CMS data structure
 
@@ -105,7 +111,7 @@ arc-xp-etl-migration-starter/
 │   ├── orchestration_workflow.py  # Workflow definitions
 │   ├── run_worker.py          # Start Temporal worker
 │   ├── run_workflow.py        # Start workflow execution
-│   ├── tests/                 # Unit and integration tests
+│   ├── tests/                 # Unit tests
 │   └── ReadMe.md             # Temporal adapter documentation
 │
 ├── fake-news/                 # Mock CMS service
@@ -154,8 +160,6 @@ Arc XP uses ANS as its native content format. Your adapter must transform your C
 2. **Map your CMS data** - Create a mapping document of source → ANS fields
 3. **Start with the Standalone Adapter** - Test transformations incrementally
 4. **Customize converters** - Modify `set_content_elements()` and other `set_*()` methods
-5. **Test thoroughly** - Use fixtures and the fake-news service
-6. **Deploy with Temporal** - Use the orchestrated adapter for production
 
 ## Requirements
 
