@@ -1,6 +1,6 @@
 # Customization Guide
 
-This guide helps you identify the key areas to customize when adapting this ETL adapter template for your own CMS source.
+This guide helps you identify the key areas to customize when adapting this Arc XP ETL Migration Starter Kit for your own CMS source.
 
 ## Quick Start Checklist
 

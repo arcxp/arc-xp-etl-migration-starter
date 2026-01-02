@@ -1,22 +1,22 @@
-# ETL Adapter Template for Arc XP
+# Arc XP ETL Migration Starter Kit
 
-A template repository for building ETL adapters that migrate content from your CMS to Arc XP. This repository provides both standalone and orchestrated (Temporal) implementations for extracting, identifying, transforming, and loading content into Arc XP.
+A starter kit for building ETL adapters that migrate content from your CMS to Arc XP. This starter kit provides both standalone and orchestrated (Temporal) implementations for extracting, identifying, transforming, and loading content into Arc XP. Use this as a learning resource and starting point for your own content migration project.
 
 ## Overview
 
-This template helps you:
+This starter kit helps you:
 - **Extract** content from your source CMS
 - **Identify** content types and generate Arc XP ANS IDs
 - **Transform** source content into Arc XP ANS (Arc Native Specification) format
 - **Load** transformed content into Arc XP via the Migration Center API
 
-The repository includes two adapter implementations:
+The starter kit includes two adapter implementations:
 - **Standalone Adapter** (`/adapter`) - For iterative development and testing
 - **Temporal Adapter** (`/adapter_temporal`) - For production orchestrated execution
 
 ### Scope and Limitations
 
-**This template does not address all Arc XP object types.** The template focuses on:
+**This starter kit does not address all Arc XP object types.** The starter kit focuses on:
 - **Stories** - Standard articles with text content
 - **Images** - Standalone images and images embedded in stories
 
@@ -25,9 +25,9 @@ The repository includes two adapter implementations:
 - Image galleries
 - Other Arc XP content types (authors, redirects, etc.)
 
-**Additionally, the template does not address all possible `content_elements`** that can be included in Arc XP stories. The examples demonstrate basic content elements (text, headings, lists, images), but you may need to extend the converters to handle additional content element types specific to your use case.
+**Additionally, this starter kit does not address all possible `content_elements`** that can be included in Arc XP stories. The examples demonstrate basic content elements (text, headings, lists, images), but you may need to extend the converters to handle additional content element types specific to your use case.
 
-You can extend the template to support additional content types and content elements by following the customization patterns in the [Customization Guide](CUSTOMIZATION_GUIDE.md).
+You can extend the starter kit to support additional content types and content elements by following the customization patterns in the [Customization Guide](CUSTOMIZATION_GUIDE.md).
 
 ## Quick Start
 
@@ -59,7 +59,7 @@ You can extend the template to support additional content types and content elem
 
 ### Getting Started
 
-- **[Customization Guide](CUSTOMIZATION_GUIDE.md)** - **START HERE** - Comprehensive guide for adapting this template to your CMS
+- **[Customization Guide](CUSTOMIZATION_GUIDE.md)** - **START HERE** - Comprehensive guide for adapting this starter kit to your CMS
   - Quick start checklist
   - Selection of non-comprehensive customization points for each component
   - Common customization patterns
@@ -90,7 +90,7 @@ You can extend the template to support additional content types and content elem
 ## Repository Structure
 
 ```
-example-etl-adapter/
+arc-xp-etl-migration-starter/
 ├── adapter/                    # Standalone adapter implementation
 │   ├── extract.py             # Extract content from CMS
 │   ├── identify.py             # Identify content types

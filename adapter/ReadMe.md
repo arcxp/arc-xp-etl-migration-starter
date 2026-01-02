@@ -206,7 +206,7 @@ The inventory system maintains a SQLite database that records each processed ite
 
 **Implementation**: `adapter/convert_story.py`, `adapter/convert_image.py`
 
-The transform stage applies the appropriate converter to reformat and process source data into ANS format. Based on the fake-news content mapping, this template includes four converters:
+The transform stage applies the appropriate converter to reformat and process source data into ANS format. Based on the fake-news content mapping, this starter kit includes four converters:
 
 1. **StoryConverter** - Standard story content (plain text arrays)
 2. **StoryConverterHTMLBody** - Stories with HTML markup
@@ -255,12 +255,12 @@ Converters use `set_*()` methods to populate ANS fields. The following methods a
 #### `set_content_elements()`
 **ANS Field**: `ANS.content_elements`  
 **Required**: Yes  
-**Description**: **Most commonly customized method.** Processes story body content into ANS content elements array. The template uses the HTML2ANS library to convert HTML or plain text into structured content elements (text, headings, lists, etc.). You can extend HTML2ANS with custom subclasses for specialized content processing. You can also write bespoke methods to transform the source cms body.
+**Description**: **Most commonly customized method.** Processes story body content into ANS content elements array. The starter kit uses the HTML2ANS library to convert HTML or plain text into structured content elements (text, headings, lists, etc.). You can extend HTML2ANS with custom subclasses for specialized content processing. You can also write bespoke methods to transform the source cms body.
 
 #### `set_credits()`
 **ANS Field**: `ANS.credits.by`  
 **Required**: No  
-**Description**: Sets author information. ANS supports additional optional author fields (`ANS.credits.*`) beyond what the template implements.
+**Description**: Sets author information. ANS supports additional optional author fields (`ANS.credits.*`) beyond what the starter kit implements.
 
 #### `set_publish()`
 **ANS Fields**: `ANS.publish_date`, `ANS.display_date`, `MC.arcAdditionalProperties.story.publish`  
@@ -280,12 +280,12 @@ Converters use `set_*()` methods to populate ANS fields. The following methods a
 #### `set_promo_item()`
 **ANS Field**: `ANS.promo_items.basic`  
 **Required**: No  
-**Description**: Sets featured media (hero image). When an image is used as featured media, it must be converted separately and referenced by its ANS ID. The template demonstrates creating image source data stand-ins during story conversion.
+**Description**: Sets featured media (hero image). When an image is used as featured media, it must be converted separately and referenced by its ANS ID. The starter kit demonstrates creating image source data stand-ins during story conversion.
 
 #### `set_description()`
 **ANS Field**: `ANS.description.basic`  
 **Required**: No  
-**Description**: Sets story description/abstract. Used in recipe content but not standard stories in the template.
+**Description**: Sets story description/abstract. Used in recipe content but not standard stories in the starter kit.
 
 #### `set_subheadline()`
 **ANS Field**: `ANS.subheadlines.basic`  
@@ -295,7 +295,7 @@ Converters use `set_*()` methods to populate ANS fields. The following methods a
 #### `set_subtype()`
 **ANS Field**: `ANS.subtype`  
 **Required**: No  
-**Description**: Sets optional subtype field. Not used in the template.
+**Description**: Sets optional subtype field. Not used in the starter kit.
 
 #### `set_taxonomy_tags()`
 **ANS Field**: `ANS.taxonomy.tags`  
@@ -345,7 +345,7 @@ Converters use `set_*()` methods to populate ANS fields. The following methods a
 
 **Implementation**: `adapter/load.py`
 
-The load stage sends the complete Migration Center payload (ANS + circulations + metadata) to Arc XP. The template includes:
+The load stage sends the complete Migration Center payload (ANS + circulations + metadata) to Arc XP. The starter kit includes:
 
 - **Single item loading** - `migration_center_to_arcxp()` for individual content items
 - **Bulk loading** - `migration_center_to_arcxp_bulk()` for multiple items (handles 50-item API limit by chunking)
