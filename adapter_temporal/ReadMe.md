@@ -206,7 +206,7 @@ Search the logs for `ERROR` entries to find items that failed. The workflow logs
 - **Source content** that caused the failure (logged after errors)
 - **Item position** in the processing queue (e.g., "item 3/17")
 
-### Three Items in the Logs Fixture Requiring Attention
+### Three Items in the Example Logs Fixture Requiring Attention
 
 Analysis of the example log file reveals three items that failed at different stages:
 
@@ -237,10 +237,12 @@ UnidentifiedContentException: Source content cannot be identified as Arc XP cont
 ```
 
 **How to Fix:**
-1. **Update the source data** to include a `url` field, or
+1. **Update the source data** to include a `url` field. Do you need to make a secondary Query when extracting data to locate URLs for this kind of content? or
 2. **Modify `adapter/identify.py`** to handle content items that don't have a `url` field by:
    - Adding alternative identification logic (e.g., using `headline` + `publish_date` as a unique identifier)
    - Updating `identify_content_type()` to support content without URLs
+     - However, Arc XP stories require URLs and when migrating stories that have already been published, the best practice is to assign the same URL with which they were previously published. 
+     - If your extract does not contain URLs or other significant data, you may need to conduct a secondary extract and concatenate the two sources of data before conducting your identify action.
    - Ensuring the identification logic matches your source CMS data structure
 
 #### 2. Item 6/17: Failed Transformation
@@ -272,7 +274,8 @@ arrow.parser.ParserError: Could not match input 'not-a-valid-date-format'
 1. **Fix the source data** to provide a valid date format, or
 2. **Enhance `adapter/convert_story.py`** in the `set_publish_date()` method to:
    - Add validation and error handling for invalid date formats
-   - Provide a default date (e.g., current date) when parsing fails
+   - Do not include the date in data to be transformed
+     - Likely not a preferred option 
    - Log warnings for invalid dates while still allowing transformation to proceed
    - Support additional date formats that your source CMS might use
 

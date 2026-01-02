@@ -59,7 +59,7 @@ You can extend the starter kit to support additional content types and content e
 
 ### Getting Started
 
-- **[Customization Guide](CUSTOMIZATION_GUIDE.md)** - **START HERE** - Comprehensive guide for adapting this starter kit to your CMS
+- **[Customization Guide](CUSTOMIZATION_GUIDE.md)** - **START HERE** - Guide for adapting this starter kit to your CMS
   - Quick start checklist
   - Selection of non-comprehensive customization points for each component
   - Common customization patterns
@@ -83,7 +83,7 @@ You can extend the starter kit to support additional content types and content e
 ### Supporting Services
 
 - **[Fake-News Mock CMS](fake-news/ReadMe.md)** - Mock CMS API for development and testing
-  - FastAPI service that generates realistic test content
+  - FastAPI service that generates test content
   - Includes error fixtures for testing failure scenarios
   - Reference implementation for CMS data structure
 
@@ -105,7 +105,7 @@ arc-xp-etl-migration-starter/
 │   ├── orchestration_workflow.py  # Workflow definitions
 │   ├── run_worker.py          # Start Temporal worker
 │   ├── run_workflow.py        # Start workflow execution
-│   ├── tests/                 # Unit and integration tests
+│   ├── tests/                 # Unit tests
 │   └── ReadMe.md             # Temporal adapter documentation
 │
 ├── fake-news/                 # Mock CMS service
@@ -154,8 +154,6 @@ Arc XP uses ANS as its native content format. Your adapter must transform your C
 2. **Map your CMS data** - Create a mapping document of source → ANS fields
 3. **Start with the Standalone Adapter** - Test transformations incrementally
 4. **Customize converters** - Modify `set_content_elements()` and other `set_*()` methods
-5. **Test thoroughly** - Use fixtures and the fake-news service
-6. **Deploy with Temporal** - Use the orchestrated adapter for production
 
 ## Requirements
 

@@ -43,7 +43,9 @@ Before you begin coding, you need to **map your source CMS data structure to Arc
    - Note any transformations needed (formatting, parsing, combining fields)
    - Identify fields that don't have a direct source (may need defaults or be skipped)
 
-### Example Mapping (fake-news → ANS)
+### Example Story Mapping (fake-news → ANS)
+
+**Not an exhaustive mapping of fields** that an organization might migrate but with these ANS fields you will create a minimally viable and usable Arc XP story document.
 
 | ANS Field | Source Field | Transformation Notes |
 |-----------|--------------|---------------------|
@@ -81,7 +83,7 @@ The fake-news service (`/fake-news`) provides a complete example mapping. Review
 
 ### Image Mapping During Story Transformation
 
-Images in fake-news are **mapped during story transformation**, not as separate content items. This is a common pattern where images are embedded within story content:
+Images in fake-news are **captured during story transformation**, not as separate content items. This is a common pattern where images are embedded within story content:
 
 1. **Images in Story Content** (`many_lines_of_content`):
    - During `set_content_elements()`, the converter processes each content line
@@ -234,6 +236,9 @@ All ANS objects (stories and images) include these base fields, set by default e
 
 - **`ANS.headlines.basic`** - Story headline (required for publishing)
 - **`ANS.content_elements`** - Array containing the story body (text, headings, lists, images, etc.)
+- **`ANS.promo_items`** - Story's featured media
+- **`ANS.canonical_website`** - Story's primary website
+- **`ANS.websites`** - Story's circulation details (section, website, url)
 
 ### Image-Specific Fields
 
@@ -244,6 +249,8 @@ All ANS objects (stories and images) include these base fields, set by default e
 ## Converter Methods Reference
 
 Converters use `set_*()` methods to populate ANS fields. The following methods are available in the template converters. Most organizations will need to customize these methods or add new ones.
+
+> **Note**: In the method descriptions below, `ANS.` refers to a field in the object's ANS, while `MC.` refers to a field in the Migration Center API payload.
 
 ### Story Converter Methods
 

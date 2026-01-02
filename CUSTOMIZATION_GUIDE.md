@@ -75,7 +75,8 @@ def identify_content_type(content_item: ContentItem, org: str):
 This is not a complete list of the methods in this repository that you may customize, but a selection of the first places in which to start. You will likely add new methods also, to add transformations for other ANS fields that your organization requires.
 
 **Priority customization points:**
-- **`base_ans` property:** Update `source.system` from "fake-news" to your CMS name
+- **`base_ans` property (StoryConverter):** Update `source.system` from "fake-news" to your CMS name
+- **`base_ans` property (ImageConverter):** Update `source.system` from "fake-news" to your CMS name, and customize the image URL source field (currently uses `self.source_data.get("url")`)
 - **`set_content_elements()`:** **CRITICAL** - Every organization needs to customize this. `content_elements` are the body of your story and contain lists, embeds and other formatting that will be unique to your organization's prior CMS.
 - **`set_headline()`:** Map your headline field name
 - **`set_publish()`:** Adjust date format parsing if needed
@@ -101,7 +102,9 @@ def set_headline(self, text: str = ""):
 ### 4. Image Converter (`adapter/convert_image.py`)
 
 **What to customize:**
-- Image URL extraction logic
+- **`base_ans` property:** Update `source.system` from "fake-news" to your CMS name, and **customize the image URL source field** - the `base_ans` property uses `self.source_data.get("url")` and `self.source_data["url"]` to identify the image URL. You'll need to either:
+  - Update these field references to match your CMS field name (e.g., `self.source_data.get("image_url")` or `self.source_data.get("media_url")`), or
+  - Create a new method to extract the image URL and use that instead
 - Image metadata mapping (alt text, caption, etc.)
 - Image processing and transformation logic
 
@@ -120,14 +123,13 @@ def set_headline(self, text: str = ""):
 **Files to update:**
 - `adapter/convert_story.py`: `"system": "fake-news"` → your CMS name
 - `adapter/convert_image.py`: `"system": "fake-news"` → your CMS name
-- Any logging messages that reference "fake-news"
-- Comments that mention "fake-news"
 
 ### 7. Temporal Activities (Optional - only if using Temporal adapter)
 
 **What to customize:**
 - `call_extract_api()` - API endpoint (uses `EXTRACT_API_URL` environment variable)
 - Temporal server URL (uses `TEMPORAL_SERVER_URL` environment variable)
+- Add additional Temporal activities and workflows to implement extra processing, if necessary 
 
 ## Testing Your Customizations
 
